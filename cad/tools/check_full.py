@@ -529,10 +529,12 @@ def check_arms_dynamic():
     print("arms dynamic: every arm joint's speed (p99.9) under its no-load speed, %d states" % len(w))
 
 
-def _stowed_scene(path):
-    """urdf/full/scene.xml with every leg joint pinned at spec.STOW (0 where unnamed)"""
-    stow = _spec("full", "spec.STOW")
-    s = open(os.path.join(ROOT, "urdf", "full", "scene.xml")).read()
+def _stowed_scene(path, robot="full"):
+    """urdf/<robot>/scene.xml with every leg joint pinned at the stow (0 where unnamed): spec.STOW,
+    the thighs 30 deg back on both"""
+    stow = {"hip_L_pitch": math.radians(30), "hip_R_pitch": math.radians(30)} if robot == "real" \
+        else _spec("full", "spec.STOW")
+    s = open(os.path.join(ROOT, "urdf", robot, "scene.xml")).read()
     def pin(m):
         v = stow.get(m.group(2), 0.0)
         return '%srange="%.6f %.6f"' % (m.group(1), v - 1e-4, v + 1e-4)
@@ -540,20 +542,20 @@ def _stowed_scene(path):
     open(path, "w").write(s)
 
 
-def arm_static():
-    """joint -> (need box, need climbing envelope, capacity) for the full robot's arm
+def arm_static(robot="full"):
+    """joint -> (need box, need climbing envelope, capacity) for a legged robot's arm
     joints, hanging, the legs at the stow (cad/tools/torque.py, 25000 poses each)"""
-    tmp = os.path.join(ROOT, "urdf", "full", "_stowed.xml")
-    _stowed_scene(tmp)
+    tmp = os.path.join(ROOT, "urdf", robot, "_stowed.xml")
+    _stowed_scene(tmp, robot)
     out = {}
     try:
         for tag, extra in (("box", []), ("env", ["--envelope"])):
-            dst = os.path.join(ROOT, "urdf", "full", "t_%s.json" % tag)
+            dst = os.path.join(ROOT, "urdf", robot, "t_%s.json" % tag)
             _run([PY, "cad/tools/torque.py", "25000", tmp, dst] + extra)
             out[tag] = json.load(open(dst))["joints"]
     finally:
         os.remove(tmp)
-    acts = json.load(open(os.path.join(ROOT, "urdf", "full", "_actuators.json")))["actuators"]
+    acts = json.load(open(os.path.join(ROOT, "urdf", robot, "_actuators.json")))["actuators"]
     return {j: (out["box"][j]["need"], out["env"][j]["need"], acts[j]["peak_Nm"]) for j in out["box"]
             if not j.startswith(("hip_", "knee_", "ankle_", "waist"))}
 
@@ -633,6 +635,88 @@ def check_report():
           "(the arms, lidars and Jetson not counted); the chest lidar standing sees the floor within "
           "0.6 m of the feet on %d of its %d downward rays"
           % (mass, walk, legs, 288.0 / walk, hit, total))
+
+
+REAL = os.path.join(ROOT, "urdf", "real", "scene.xml")
+LEG = ("hip_%s_yaw", "hip_%s_roll", "hip_%s_pitch", "knee_%s", "ankle_%s_pitch", "ankle_%s_roll")
+# the locked spec's ranges (deg, left leg; docs/superpowers/specs/2026-11-25-full-robot-locked-spec.md 3).
+# Ankle roll: the narrower toe-up range all the time (cad/tools/gen_real.py)
+REAL_RANGE = {"hip_L_yaw": (-45, 35), "hip_L_roll": (-20, 45), "hip_L_pitch": (-125, 30),
+              "knee_L": (0, 135), "ankle_L_pitch": (-50, 40), "ankle_L_roll": (-20, 25),
+              "waist_yaw": (-45, 45)}
+
+
+def check_real():
+    """the locked real robot's simulation model (urdf/real, cad/tools/gen_real.py): v2's 17
+    drives first and the 12 leg drives after them, left/right mirror images, the locked
+    spec's ranges, the drawn mass plus the harness allowance, and a stowed hang that holds
+    with both hooks loaded and the legs clear of every wall and rung"""
+    import mujoco, numpy as np
+    m, v2 = mujoco.MjModel.from_xml_path(REAL), mujoco.MjModel.from_xml_path(os.path.join(ROOT, "urdf", "scene.xml"))
+    mass = float(m.body_subtreemass[m.body("base_link").id])
+    assert 100.0 <= mass <= 103.5, mass
+    acts = [m.actuator(i).name for i in range(m.nu)]
+    assert m.nu == 29 and acts[:17] == [v2.actuator(i).name for i in range(17)], acts
+    assert acts[17:] == ["act_" + j % s for s in "LR" for j in LEG], acts[17:]
+    assert [int(m.jnt_qposadr[m.actuator_trnid[i][0]]) for i in range(m.nu)] == list(range(7, 36))
+    for a in acts:
+        for k in ("enc_", "vel_", "tau_", "lim_"):
+            m.sensor(k + a[4:])
+    for b in range(m.nbody):
+        n = m.body(b).name
+        if not n.endswith("_L"):
+            continue
+        r = m.body(n[:-2] + "_R").id
+        assert abs(m.body_mass[b] - m.body_mass[r]) < 1e-6 * m.body_mass[b], n
+        for a, c in ((m.body_pos, "pos"), (m.body_ipos, "ipos")):
+            assert np.allclose(a[b] * (1, -1, 1), a[r], atol=1e-6), (n, c, a[b], a[r])
+    deg = lambda j: tuple(np.round(np.degrees(m.jnt_range[m.joint(j).id]), 3))
+    for j, (lo, hi) in REAL_RANGE.items():
+        assert deg(j) == (lo, hi), (j, deg(j))
+        if j.endswith(("_L", "_L_yaw", "_L_roll", "_L_pitch")):
+            rj = j.replace("_L", "_R")
+            flip = abs(m.jnt_axis[m.joint(rj).id][1]) < 0.5        # x or z axis: mirrored range
+            assert deg(rj) == ((-hi, -lo) if flip else (lo, hi)), (rj, deg(rj))
+    for i in range(1, 17):                                       # the arms keep v2's ranges
+        j = v2.joint(v2.actuator_trnid[i][0]).name
+        assert np.allclose(m.jnt_range[m.joint(j).id], v2.jnt_range[v2.joint(j).id]), j
+    d = mujoco.MjData(m)
+    mujoco.mj_resetDataKeyframe(m, d, m.key("hang_on_rung").id)
+    for s in "LR":
+        assert abs(d.qpos[m.joint("hip_%s_pitch" % s).qposadr[0]] - math.radians(30)) < 0.05, s
+    world = [g for g in range(m.ngeom) if m.geom_bodyid[g] == 0 and m.geom_contype[g]]
+    legs = [g for g in range(m.ngeom) if m.geom_contype[g] == 2]
+    assert legs and all(m.geom_conaffinity[g] == 2 for g in legs)
+    mujoco.mj_forward(m, d)
+    p0 = d.body("base_link").xpos.copy()
+    gap = 1.0
+    for _ in range(1000):                                        # 2 s
+        d.ctrl[:] = m.key("hang_on_rung").ctrl
+        mujoco.mj_step(m, d)
+    for g in legs:
+        for w in world:
+            gap = min(gap, mujoco.mj_geomDistance(m, d, g, w, 0.2, None))
+    drift = float(np.linalg.norm(d.body("base_link").xpos - p0))
+    pads = [float(d.sensor("grip_" + s).data[0]) for s in "LR"]
+    assert drift < 0.002 and min(pads) > 5.0 and gap > 0.005, (drift, pads, gap)
+    print("real: %.2f kg, 29 drives (v2's 17 + 12 leg), mirrored, locked ranges; stowed hang holds "
+          "(drift %.2f mm in 2 s, pads %.0f / %.0f N), legs %.0f mm clear of walls and rungs"
+          % (mass, drift * 1000, *pads, gap * 1000))
+
+
+def check_real_arms():
+    """the real robot's arm margins (peak over the static hold need), measured on urdf/real at its
+    own mass with the legs stowed: the locked spec scaled the 63.85 kg model's needs per kg and asked
+    for this measurement before the actuators are bought. Reported: the spec already accepts some
+    joints under 1.3x (its section 1); a joint under 1.0x fails"""
+    res = arm_static("real")
+    worst = 9.0
+    for j, (nb, ne, pk) in sorted(res.items()):
+        worst = min(worst, pk / max(ne, 1e-9))
+        print("  %-22s need %6.1f box %6.1f env  peak %5.0f  %4.2fx / %4.2fx%s" % (
+            j, nb, ne, pk, pk / max(nb, 1e-9), pk / max(ne, 1e-9), "  <-- under 1.3x env" if pk / max(ne, 1e-9) < 1.3 else ""))
+    assert worst >= 1.0, worst
+    print("real arms: worst climbing-envelope margin %.2fx" % worst)
 
 
 if __name__ == "__main__":

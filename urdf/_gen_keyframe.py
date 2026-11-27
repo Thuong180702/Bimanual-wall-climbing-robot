@@ -9,7 +9,10 @@ import numpy as np, mujoco
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "cad", "src"))
-from lib.spec import OUT_DIR                          # noqa: E402  urdf/, or urdf/full/
+if os.environ.get("ROBOT") == "real":                 # cad/tools/gen_real.py, not lib.spec's
+    OUT_DIR = "urdf/real"
+else:
+    from lib.spec import OUT_DIR                      # noqa: E402  urdf/, or urdf/full/
 XML = os.path.join(HERE, "..", OUT_DIR, "scene.xml")
 FLEX, ROLL = np.radians(-160.0), np.radians(5.0)
 
@@ -27,6 +30,13 @@ QA = {n: m.joint(n).qposadr[0] for n in J}
 # the other.
 POSE = {"shoulder_L_flexion": FLEX, "shoulder_R_flexion": FLEX,
         "forearm_L_roll": -ROLL, "forearm_R_roll": ROLL}
+# a robot with legs hangs with them stowed: thighs 30 deg back, away from the wall (spec.STOW)
+POSE.update({"hip_%s_pitch" % s: np.radians(30.0) for s in "LR" if "hip_%s_pitch" % s in QA})
+if OUT_DIR == "urdf/real":
+    # the real robot's chest leans on the wall as it settles (its guard stands 194 mm ahead of the
+    # shoulders) and pushes the rung along an open hook's lip and off its end in 3 s: it settles
+    # with the fingers closed to climbing_env.GRIP_SET, as ClimbTask.reset secures them anyway
+    POSE.update({"finger_L": np.radians(-25.0), "finger_R": np.radians(-25.0)})
 
 
 def place():
