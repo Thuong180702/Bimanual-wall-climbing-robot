@@ -165,16 +165,18 @@ DISTAL = ('forearm_rot', 'wrist', 'wrist_dev')
 SELF = [(f'hook_L:{a}', f'hook_R:{b}') for a in ('shank', 'lip') for b in ('shank', 'lip')]
 # the legs against each other (the real robot's): nothing else meets them here (plan D2: the wall
 # and rungs only through rl.legs). The full robot's legs touch each other in 31 % of random-action
-# steps -- feet, thighs, a calf and the other foot (never a thigh and the other calf) -- and without
+# steps -- feet, thighs, a calf and the other foot (never a thigh and the other calf), and the hips
+# yawed in to their stops (rl.mjx_check model's rows: 29 % of the states at 0.45 m) -- and without
 # these they would pass through. A box round each link's main hull (box-box is a full SAT in MJX,
 # exact), these links against the other leg's. At the same 1200 random-action states of lessons
 # 1, 2 and 7 the boxes touch wherever the full robot's legs do, and in 9 % more (a box stands
 # proud of its hull: the legs are kept apart early, never let through)
-LEG_LINKS = ('thigh', 'calf', 'foot')
+LEG_LINKS = ('hip_yaw', 'thigh', 'calf', 'foot')
 LEG_MIN = 0.15           # m: a leg geom's bounding radius under which it gets no box (`_leg_boxes`): a
                          # link's main hull only. With the push rods too (0.05) the thigh's two met
                          # 14 mm apart at the hang and 146 states were over, not 108
-LEG_SELF = [('thigh', 'thigh'), ('calf', 'calf'), ('foot', 'foot'), ('calf', 'foot'), ('foot', 'calf')]
+LEG_SELF = [('hip_yaw', 'hip_yaw'), ('thigh', 'thigh'), ('calf', 'calf'), ('foot', 'foot'), ('calf', 'foot'),
+            ('foot', 'calf')]
 # sensors the RL task never reads, and jointlimitfrc, which MJX does not have
 DROP_SENSORS = ('lim_', 'imu_quat', 'imu_vel', 'imu_angvel', 'imu_angacc',
                 'imu_linacc', 'torso_pos', 'com_')
@@ -367,13 +369,20 @@ def _round(m, boxes):
     return out
 
 
-def _arm(m, body, q=None):
+def _arm(m, body, q=None, fitted=True):
     """capsules for an arm link, in its body's frame, as [(centre, axis, radius, half
     length)]: one fitted to its motor cylinder (points on its rims and waist), and one
     to each of its bracket meshes (its vertices) -- a link's plates face different ways
     (the upper arm's: a long side plate, and a square one across its elbow end whose
     corners reach 68 mm from the arm's axis), and one capsule round all of them was 4 mm
     short of the upper arm where a row meets it"""
+    if fitted and body in _fit():        # the real robot's: fitted where a rung meets it (rl.mjx_fit)
+        out = []
+        for row in _fit()[body]:
+            p0, p1, r = row[:3], row[3:6], abs(row[6])
+            h = float(np.linalg.norm(p1 - p0))
+            out.append(((p0 + p1) / 2, (p1 - p0) / max(h, 1e-9), r, max(h / 2, 1e-4)))
+        return out
     b = m.body(body).id
     motor, brackets = [], []
     for g in range(m.ngeom):
@@ -391,6 +400,18 @@ def _arm(m, body, q=None):
             for z in (-h, 0.0, h):
                 motor.append((ring + [0, 0, z]) @ R.T + m.geom_pos[g])
     return [_capsule(p, ARM_Q if q is None else q) for p in [np.concatenate(motor)] + brackets]
+
+
+_FIT = None
+
+
+def _fit():
+    """rl.mjx_fit's capsules, once a process ({} for v2: none are fitted)"""
+    global _FIT
+    if _FIT is None:
+        from .mjx_fit import load
+        _FIT = load()
+    return _FIT
 
 
 def _capsule(pts, q):
@@ -593,6 +614,14 @@ def build(layout=None, n_rung=N_RUNG, wall2=True):
             _pad(g)
     for body in (f'{n}_{sd}' for n in LEG_LINKS for sd in SIDES):
         if any(full.body(i).name == body for i in range(full.nbody)):
+            if body in _fit():                 # fitted capsules (rl.mjx_fit: the hips), else boxes
+                for i, row in enumerate(_fit()[body]):
+                    p0, p1 = row[:3], row[3:6]
+                    spec.body(body).add_geom(name=f'{body}:legcap{i}', type=mujoco.mjtGeom.mjGEOM_CAPSULE,
+                                             fromto=np.r_[p0, p1], size=[abs(row[6]), 0, 0],
+                                             contype=0, conaffinity=0, friction=[1.0, 0.02, 0.001],
+                                             rgba=[0.5, 0.6, 0.9, 0.6])
+                continue
             for i, (pos, quat, size) in enumerate(_leg_boxes(full, body)):
                 spec.body(body).add_geom(name=f'{body}:legbox{i}', type=mujoco.mjtGeom.mjGEOM_BOX, pos=pos,
                                          quat=quat, size=size, contype=0, conaffinity=0,
@@ -634,7 +663,7 @@ def build(layout=None, n_rung=N_RUNG, wall2=True):
     for a, b in SELF + [(motor[f'{a}_L'], motor[f'{b}_R']) for a in DISTAL for b in DISTAL]:
         pair(a, b)
     if any(m_.name == 'thigh_L' for m_ in spec.worldbody.find_all(mujoco.mjtObj.mjOBJ_BODY)):
-        box = lambda link: [n for n in geom if n.startswith(link + ':legbox')]
+        box = lambda link: [n for n in geom if n.startswith((link + ':legbox', link + ':legcap'))]
         for a, b in LEG_SELF:
             for x in box(f'{a}_L'):
                 for y in box(f'{b}_R'):
@@ -650,8 +679,10 @@ def build(layout=None, n_rung=N_RUNG, wall2=True):
 def _stamp():
     """what the simplified scenes are generated FROM (see `lessons._stamp`)"""
     h = hashlib.sha256()
-    for f in (SCENE, __file__, os.path.join(os.path.dirname(__file__), 'lessons.py')):
-        h.update(open(f, 'rb').read())
+    from .mjx_fit import FILE
+    for f in (SCENE, __file__, os.path.join(os.path.dirname(__file__), 'lessons.py'), FILE):
+        if os.path.exists(f):
+            h.update(open(f, 'rb').read())
     h.update(os.path.abspath(SCENE).encode())     # the meshes are read by absolute path
     return h.hexdigest()[:16]
 
