@@ -17,8 +17,17 @@ import math, os, sys
 import numpy as np, mujoco
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-m = mujoco.MjModel.from_xml_path(os.path.join(HERE, "climbing_robot_floating.urdf"))
+REAL = os.environ.get("ROBOT") == "real"
+# the real robot has no URDF (cad/tools/gen_real.py): its scene, the walls' contacts ignored, and its
+# legs held at the stow they climb in
+m = mujoco.MjModel.from_xml_path(os.path.join(HERE, "real", "scene.xml") if REAL else
+                                 os.path.join(HERE, "climbing_robot_floating.urdf"))
 d = mujoco.MjData(m)
+if REAL:
+    for j in range(m.njnt):
+        if m.joint(j).name.startswith(("hip_", "knee_", "ankle_")):
+            v = math.radians(30.0) if m.joint(j).name.endswith("_pitch") and m.joint(j).name.startswith("hip_") else 0.0
+            m.jnt_range[j] = (v, v)
 HINGE = [i for i in range(m.njnt) if m.jnt_type[i] == mujoco.mjtJoint.mjJNT_HINGE]
 NAMES = [m.joint(i).name for i in HINGE]
 QA = np.array([m.jnt_qposadr[i] for i in HINGE])
@@ -31,7 +40,7 @@ MAXTILT = math.radians(35.0)
 def evaluate(q, anchor="L"):
     d.qpos[QA] = q
     mujoco.mj_forward(m, d)
-    if d.ncon:                                     # self-collision
+    if any(m.geom_bodyid[c.geom1] and m.geom_bodyid[c.geom2] for c in d.contact[:d.ncon]):   # self-collision
         return None
     free = "R" if anchor == "L" else "L"
     pa, pf = d.xpos[HK[anchor]], d.xpos[HK[free]]

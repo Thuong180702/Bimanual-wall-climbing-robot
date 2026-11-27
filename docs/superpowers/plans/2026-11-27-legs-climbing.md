@@ -175,6 +175,8 @@ Truyền động 4 khâu / thanh-tay quay mô hình hóa bằng khớp thẳng, 
 - [ ] **Step 4: chạy lại → PASS; ROBOT=v2 không đổi.**
 - [ ] **Step 5: commit.**
 
+**Đã làm (2026-11-27):** keyframe robot thật được settle trên miếng đệm bám của bài học (`rl.lessons.PAD`; không có nó, đệm cứng hơn đẩy robot lên 5 mm ở 0.2 s đầu), `FREE_PITCH` theo robot (thật -10.6°: lắc 1.9 mm/3 s), `rl.lessons` kiểm chân cách tường/thanh ở mọi tư thế bắt đầu (69-259 mm, 18/18 bài). Hằng số móc giữ nguyên: hình học móc trong khung móc trùng v2, lực giật tuột > 8000 N ở mọi góc khép (v2 ~5000), thanh nằm trong họng (24.9, ±2.5, -83.7) mm vs v2 (22.8, -83.2). Tầm với đo bằng cùng `urdf/_reach.py` (v2 vẫn 0.560): thật 0.846 → `HOP_UP` 0.94; `HY` 0.223 (kiểm với keyframe trong `robot_check`). SLAM của robot thật báo vị trí ngực (`SLAM_BODY`), không phải hông: anchor lắc 36 → 28 mm. Self-test `rl.climb_task` PASS cả v2 và thật (incentive test thật: treo yên -7.37 vs rơi -10). **Dời sang Task 5:** `rl.walls` (Checker dùng mô hình MJX đơn giản) chưa chạy được cho robot thật và phải kiểm cả chân.
+
 ## Phase 4 — Chân trong nhiệm vụ (D2)
 
 ### Task 4: hành động, luật chân chạm, thưởng, kiểm tra động cơ khuyến khích

@@ -28,10 +28,11 @@ at most TIMEOUT: lesson 1's, at which hanging still costs less than falling (cli
 incentive test).
 """
 import numpy as np, mujoco
+from . import ROBOT
 from .climb_task import SEAT_IN
 
 X, Z0, R = 0.44, 1.00, 0.015     # front rungs' axis x, the start row, rung radius
-HY = 0.157                       # |y| of each hook at the start (the keyframe)
+HY = {'v2': 0.157, 'real': 0.223}[ROBOT]   # |y| of each hook at the start (the keyframe; climb_task.robot_check)
 Y0, Y1 = -0.90, 1.50             # a full row, as the benchmark draws it
 MIN_W = 0.25                     # m two goals on one rung keep apart (hooks 65 mm, MIN_SEP 0.12)
 SEAT = SEAT_IN + 0.005           # a goal's closest to a rung end

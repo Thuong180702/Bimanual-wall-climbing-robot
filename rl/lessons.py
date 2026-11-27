@@ -24,8 +24,9 @@ per lesson, each lesson inside its family's last range.
 import hashlib
 import os
 import re
+import mujoco
 import numpy as np
-from . import MODEL, SCENE
+from . import MODEL, ROBOT, SCENE
 
 OUT = os.path.join(MODEL, 'lessons')
 
@@ -41,7 +42,9 @@ WALL_SIDE = '    <geom name="wall_side"  type="box" material="wall" pos="0.125 -
 # rung. With no wall there it swings +-0.13 m. Pitched about the rung by -6.4 deg the
 # keyframe's centre of mass is under it, and the arms then sag; -7.5 deg is the stillest
 # free hang measured (26 mm of sway over 3 s, against 44 mm at -6.4 and 260 unpitched).
-FREE_PITCH = np.radians(-7.5)
+# The real robot (urdf/real) hangs its centre of mass 10.6 deg behind the rung; pitched that far
+# it sways 1.9 mm in 3 s (21.9 at -10, 17.5 at -11, 118.7 at v2's -7.5).
+FREE_PITCH = np.radians({'v2': -7.5, 'real': -10.6}[ROBOT])
 START_RUNG = np.array([0.44, 0.0, 1.00])     # the start rung's axis passes through here, along y
 
 
@@ -418,8 +421,16 @@ def main():
                if e.model.geom_bodyid[g] in (e.hook['L'], e.hook['R'])
                and e.model.geom_priority[g] == 1]
         assert len(pad) == 4, f"lesson {k}: grip pad missing from the hooks"
+        # legs (contype 2, urdf/real) swing in the air: touching a wall or a rung ends an episode,
+        # so every start hang keeps them clear of both
+        mo = e.model
+        legs = [g for g in range(mo.ngeom) if mo.geom_contype[g] == 2]
+        world = [g for g in range(mo.ngeom) if mo.geom_bodyid[g] == 0 and mo.geom_contype[g]]
+        gap = min((mujoco.mj_geomDistance(mo, e.data, g, w, 0.5, None) for g in legs for w in world), default=None)
+        assert gap is None or gap > 0.005, f"lesson {k}: a leg is {gap*1000:.0f} mm from a wall or rung"
         print(f"lesson {k}{' mirrored' if mirror else ''} {spec['name']:>20}: drift "
-              f"{drift:.2f} mm, {len(spec['rungs'])} rungs, OK")
+              f"{drift:.2f} mm, {len(spec['rungs'])} rungs, "
+              + (f"legs {gap*1000:.0f} mm clear, " if legs else "") + "OK")
 
     # phase 7, on a lesson scene: pull the hanging robot sideways and see how far
     # the loaded hook travels along its rung. The pad is meant to make that small,

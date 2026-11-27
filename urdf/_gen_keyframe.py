@@ -16,7 +16,21 @@ else:
 XML = os.path.join(HERE, "..", OUT_DIR, "scene.xml")
 FLEX, ROLL = np.radians(-160.0), np.radians(5.0)
 
-m = mujoco.MjModel.from_xml_path(XML)
+if OUT_DIR == "urdf/real":
+    # settled on the grip pad every lesson puts on the hooks (rl.lessons.PAD): under 1008 N its
+    # stiffer contact holds the rung 5 mm off where the bare hook's does, and a hang settled on the
+    # bare hook jumped that far in a lesson's first 0.2 s
+    sys.path.insert(0, os.path.join(HERE, ".."))
+    from rl.lessons import PAD                        # noqa: E402
+    _s = open(XML).read()
+    for _a, _b in PAD:
+        _s = _s.replace(_a, _b)
+    _tmp = XML.replace("scene.xml", "_pad.xml")
+    open(_tmp, "w").write(_s)
+    m = mujoco.MjModel.from_xml_path(_tmp)
+    os.remove(_tmp)
+else:
+    m = mujoco.MjModel.from_xml_path(XML)
 d = mujoco.MjData(m)
 J = [m.joint(i).name for i in range(m.njnt)
      if m.jnt_type[i] == mujoco.mjtJoint.mjJNT_HINGE]

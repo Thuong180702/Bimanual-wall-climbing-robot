@@ -267,6 +267,7 @@ class MjxClimb:
         self.ft_site = np.array([m.site('s_ft_' + s).id for s in 'LR'])
         self.hook = np.array([m.body('hook_' + s).id for s in 'LR'])
         self.base, self.torso = m.body('base_link').id, m.body('torso_upper').id
+        self.slam = m.body(ct.SLAM_BODY).id          # what the SLAM reports the position of
         self.rung_geoms = np.array([m.geom(f'slot_rung{i}').id for i in range(N_RUNG)])
         # each hook's geoms that are paired with a rung: what climb_task._contact sums
         on_rung = {g for a, b in zip(m.pair_geom1, m.pair_geom2)
@@ -658,7 +659,7 @@ class MjxClimb:
         dd = (mjx.kinematics(self.mx, d.replace(qpos=q)) if self.impl == 'jax' else
               mjx.kinematics(self.mxj, self._kd.replace(qpos=q)))     # JAX's, not a Warp call
         thr = dd.xpos[self.hook] + jp.einsum('sij,j->si', dd.xmat[self.hook], jp.asarray(THROAT_PT))
-        return thr, dd.xpos[self.base], dd.xmat[self.torso]
+        return thr, dd.xpos[self.slam], dd.xmat[self.torso]
 
     @staticmethod
     def _place(tree, Rf, side, pos):
@@ -690,7 +691,7 @@ class MjxClimb:
         a, w = st.anchor, self._map(st)
         hold_idx, hold_pt = st.hold_idx, st.hold_pt
         _, base_est = self._place(tree, Rf, a, hold_pt[a])
-        base = d.xpos[self.base]
+        base = d.xpos[self.slam]
         buf_true = jp.where(first, jp.tile(base, (ct.SLAM_LAG, 1)), st.buf_true)
         buf_est = jp.where(first, jp.tile(base_est, (ct.SLAM_LAG, 1)), st.buf_est)
         slam_err = jp.where(fix, ct.slam_drift(st.slam_err, z['slam']), st.slam_err)

@@ -28,7 +28,7 @@ import numpy as np, mujoco
 from .estimator import Estimator, JOINTS, NU, THROAT_PT, triad, rotvec
 from .lessons import LESSONS, xml_path, rung_segments, spec_of, canon_axis
 from climbing_env import ClimbingEnv, GRIP_BAND, GRIP_SET
-from . import lidar
+from . import ROBOT, lidar
 
 FRAME_SKIP = 20          # sim steps per control step: 0.002 s x 20 = 25 Hz
 CONTROL_DT = FRAME_SKIP * 0.002   # s; scene.xml's timestep, asserted in ClimbTask
@@ -45,6 +45,10 @@ SLAM_TAU = 1.0           # s: how slowly the anchor's map point follows the SLAM
 # reads the truth. ponytail: datasheet-order guesses, not one measured on this robot or
 # its lidar stack -- calibrate each on the hardware before trusting a sim-to-real number.
 SLAM_SIG = 0.02          # m, one sigma per axis: how far the lidar SLAM's base position is off
+# the body whose position the SLAM reports: the lidars' own. v2 keeps the pelvis (base_link, a short
+# waist under the chest); the real robot's chest, 1.14 m under the hooks its pelvis would be, where the
+# filtered attitude's ~1 deg made the anchor wander 36 mm hanging still (28 at the chest)
+SLAM_BODY = {'v2': 'base_link', 'real': 'torso_upper'}[ROBOT]
 SLAM_DRIFT_TAU = 5.0     # s it stays off by about the same: a SLAM drifts, it does not
                          # jitter, so SLAM_TAU's filter cannot average its error away
 SCAN = Fraction(round(CONTROL_DT * 1e6) * lidar.SCAN_HZ, 10 ** 6)   # lidar frames per control
@@ -307,7 +311,8 @@ ROUTE_STEP = 0.04        # m between the points each rung is sampled at for `rou
 HOP = 1.20               # m: the longest move ACROSS between two rungs a route may take
                          # -- family 9's widest gap (1.10), swung; family 5's break (1.80
                          # and up) is not one, so its route goes round, over the top --
-HOP_UP = 0.65            # ...and up or down: the static reach (0.56 m up, measured), which
+HOP_UP = {'v2': 0.65, 'real': 0.94}[ROBOT]   # ...and up or down: the static reach + 0.09 (urdf/_reach.py: v2
+                         # 0.56 m up; the real robot 0.85, its shoulders 225 mm out, legs stowed), which
                          # a swing does not stretch. A move fits when (across / HOP)^2 +
                          # (up / HOP_UP)^2 <= 1. With 1.2 m every way, a route took off from
                          # lesson 5's break 1.1 m ahead and 0.45 up, and a hook lifted
@@ -538,6 +543,7 @@ class ClimbTask:
                                timeout_s=self.spec['timeout'],
                                held_fn=self._attached, visual=visual)
         self.est = Estimator(self.env.model)
+        self._slam = self.env.model.body(SLAM_BODY).id
         self.segs = rung_segments(self.env.model)
         self.lag = 0             # substeps a new setpoint reaches the servos late (rl.eval --cond lag)
         self.goals = [np.asarray(g, float) for g in self.spec['goals']]
@@ -717,9 +723,9 @@ class ClimbTask:
         # A fix comes with every lidar frame and describes the body SLAM_LAG steps
         # ago, so it is held against the estimate of that moment (`_buf`): against
         # the current one, a body swinging along the rung would read as creep.
-        base = self.env.data.xpos[self.env.base].copy()
+        base = self.env.data.xpos[self._slam].copy()
         if self._k == 0:
-            self._buf = [(base, self.est.body_pos(self.est.base))] * SLAM_LAG
+            self._buf = [(base, self.est.body_pos(self._slam))] * SLAM_LAG
         dp = self._slam_fix()
         if dp is not None:
             nm, pt = self.hold[self.anchor]
@@ -759,7 +765,7 @@ class ClimbTask:
             cA = True
         self._both_conf = both
         self._anchor_fresh = cA
-        self._buf = self._buf[1:] + [(base, self.est.body_pos(self.est.base))]
+        self._buf = self._buf[1:] + [(base, self.est.body_pos(self._slam))]
         self._k += 1
 
     def _slam_fix(self):
@@ -1378,6 +1384,11 @@ def robot_check():
     d, rng = mujoco.MjData(m), np.random.default_rng(0)
     assert m.nu == NU == len(JOINTS) == m.nq - 7, (m.nu, NU, m.nq)
     assert [m.joint(m.actuator_trnid[i][0]).name for i in range(m.nu)] == JOINTS
+    from .walls import HY
+    mujoco.mj_resetDataKeyframe(m, d, 0)
+    mujoco.mj_kinematics(m, d)
+    hy = [abs((d.body('hook_' + s).xpos + d.body('hook_' + s).xmat.reshape(3, 3) @ THROAT_PT)[1]) for s in 'LR']
+    assert max(abs(h - HY) for h in hy) < 0.002, (hy, HY)        # walls lay the goals out from it
     lo, hi = m.jnt_range[1:].T
     q = rng.uniform(lo, hi, (20, NU))
     assert np.allclose(mirror_joints(mirror_joints(q)), q)
