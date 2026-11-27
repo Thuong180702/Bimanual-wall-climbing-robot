@@ -64,7 +64,7 @@ Thứ tự qpos/actuator của `urdf/full`: 17 khớp v2 trước, 12 khớp ch�
 |---|---|---|
 | `K_FLIGHT`, timer `released` (`_attached`) | chỉ hỏi tải trên móc | **giữ nguyên**; chân không được chạm nên không thể đỡ thân (D2) |
 | chân chạm tường/thanh | hiện không có luật nào; trong MJX chân không có va chạm | **mới**: kết thúc tập, `FAIL_R` (Task 4) |
-| route potential, K_BANK/K_REACH | theo họng móc | lắc chân tạo đà (bài 9) tự được trả qua tiến độ của tay; không cần số hạng mới |
+| route potential, K_BANK/K_REACH | theo họng móc | lắc chân tạo đà (vd. họ 3, leo lên) tự được trả qua tiến độ của tay; không cần số hạng mới |
 | `K_EFFORT` (N.m trên mức treo yên), `K_FIGHT` (N) | tuyệt đối theo N.m/N; robot nặng ~4x → phạt tăng ~4x so với SUCCESS_R=10 | phải chạy lại incentive test (`python -m rl.climb_task`); có thể chia theo `tau_idle`/`weight` |
 | `_internal` | chỉ hai cổ tay | chân đẩy tường không bị tính là "tự đánh nhau": chấp nhận |
 | quan sát 145 số | +12 × (q, dq, tau, ctrl) = 193 | tự động khi SEN_SHAPE đọc từ mô hình; không thêm cảm biến (luật phần cứng): tiếp xúc bàn chân đọc gián tiếp qua mô-men khớp chân |
@@ -85,6 +85,7 @@ Thứ tự qpos/actuator của `urdf/full`: 17 khớp v2 trước, 12 khớp ch�
 
 ## Global Constraints
 
+- Phạm vi huấn luyện và đánh giá là **7 bài / họ 1-7** như hiện hành (`rl/paper_run.sh` FAMILIES=1-7, `rl.paper_eval` họ 1-7, `rsi.DROPPED` bỏ cú leo bài 8-9). Bài/họ 8-9 vẫn có trong `LESSONS`/`walls.FAMILIES` (việc đang dở) nên các self-test vẫn duyệt chúng, nhưng không lấy chúng làm tiêu chí hay mục tiêu.
 - Chỉ làm và commit trên nhánh `legs-full-robot`; không đụng `main`, không push lên `main`, không di chuyển tag `paper-v1`.
 - CPU máy Mac ≤ 60 %: một tiến trình nặng mỗi lúc, `taskpolicy -b .venv/bin/python`, bỏ nếu > 700 % trong 30 s đầu; probe nhỏ (REP 6-12). Huấn luyện/CEM lớn chạy trên box GPU thuê.
 - Quan sát chỉ đọc cảm biến hợp lệ phần cứng (encoder, IMU thô, F/T hai tay, pad, lidar-map, SLAM); không thêm cảm biến nào. Ground truth chỉ trong thưởng/thành công/test.
@@ -253,7 +254,7 @@ Truyền động 4 khâu / thanh-tay quay mô hình hóa bằng khớp thẳng, 
 **Files:** `rl/mjx_task.py` / `rl/train_ppo.py` — thêm vào `metrics.jsonl` (không in console): công suất khớp chân trung bình, tỉ lệ tập kết thúc vì `leg_touch`, tỉ lệ bước khớp vượt rated (theo `RATED` mới).
 
 - [ ] Chạy trên GPU; đọc `metrics.jsonl` ở 50M/150M/300M (không mô phỏng lại trên Mac).
-- [ ] Tiêu chí: các họ 1-3 lên level như gpu14 trên v2 hoặc giải thích được; chân được dùng (công suất chân > mức giữ STOW trên bài 9/họ 3). Nếu chân chỉ giữ STOW: thử std khởi tạo riêng cho khớp chân trước khi thêm số hạng thưởng.
+- [ ] Tiêu chí: các họ 1-3 lên level như gpu14 trên v2 hoặc giải thích được; chân được dùng (công suất chân > mức giữ STOW trên họ 3-7). Nếu chân chỉ giữ STOW: thử std khởi tạo riêng cho khớp chân trước khi thêm số hạng thưởng.
 - [ ] `rl.eval --torque` trên snapshot tốt nhất: tỉ lệ bước vượt rated từng khớp (yêu cầu `real-robot-design-order`).
 
 ## Phase 9 — Tài liệu
