@@ -52,6 +52,7 @@ os.environ.setdefault('XLA_PYTHON_CLIENT_PREALLOCATE', 'false')
 from typing import NamedTuple
 import numpy as np
 import jax, jax.numpy as jp
+import mujoco
 # The physics in full float32 on every card. On Ampere and newer XLA lowers a
 # float32 matmul to TF32 (a 10-bit mantissa) by default; the cross-checks against C
 # were made without it. A V100 has no TF32, so there this changes nothing.
@@ -59,7 +60,7 @@ jax.config.update('jax_default_matmul_precision', 'highest')
 from mujoco import mjx
 from .estimator import JOINTS, NU, THROAT_PT, MAG_WORLD
 from climbing_env import ClimbingEnv, GRIP_BAND, GRIP_SET
-from . import climb_task as ct, lidar, rsi
+from . import SCENE, climb_task as ct, legs, lidar, rsi
 from .lessons import LESSONS, canon_axis, hang_qpos
 from .mjx_scene import N_RUNG, PARK, lesson_layout, model as scene_model, slots
 
@@ -67,7 +68,7 @@ LESSON_KEYS = sorted(LESSONS)
 N_PTS = 256        # route points a wall carries (climb_task.route_table): 180 on the
                    # largest family walls, lesson 3's three full rows
 FAR_PT = 1e3       # padding: a point, and a route distance, no hand ever takes
-REASONS = ('', 'success', 'timeout', 'fell', 'released', 'blowup', 'stalled')
+REASONS = ('', 'success', 'timeout', 'fell', 'released', 'blowup', 'stalled', 'leg_touch')
 _ENV = {k: v.default for k, v in inspect.signature(ClimbingEnv).parameters.items()}
 FALL_Z, FREE_FALL_S, QVEL_MAX = _ENV['fall_z'], _ENV['free_fall_s'], _ENV['qvel_max']
 FINGERS = [JOINTS.index('finger_L'), JOINTS.index('finger_R')]
@@ -279,6 +280,9 @@ class MjxClimb:
         (self.front_n,) = ct.wall_normals(m)            # the front wall; the slot is its own
         self.weight = float(m.body_subtreemass[self.base] * -m.opt.gravity[2])
         self.rig = lidar.Rig(m)
+        # climb_task's leg rule (rl.legs): read off the full robot, whose leg geoms this model
+        # need not carry; v2 has none, and then nothing is checked
+        self.legs = legs.LegRig(m, mujoco.MjModel.from_xml_path(SCENE))
         d = mjx.make_data(self.mx)
         con = d._impl.contact
         assert (con.dim == 3).all(), "every pair is condim 3 (rl.mjx_scene._mix)"
@@ -837,24 +841,36 @@ class MjxClimb:
         m = self._env_model(st.wall, st.dyn)
 
         def sub(carry, i):
-            d, flight, ngt, w, capped = carry
+            d, flight, ngt, w, capped, leg = carry
             # with dr the servos hold the old setpoint for the episode's lag
             d = mjx.step(m, d.replace(ctrl=jp.where(i < st.dyn['lag'], st.ctrl, ctrl) if self.dr else ctrl))
             con, _ = self._contact(d)
             return (d, flight + ~(con > ct.HOLD_LOAD).any(),
                     jp.where((con > 0.0).any(), 0.0, ngt + self.dt),
                     w + d.sensordata[self.s_gyro],
-                    capped + (d._impl.contact.dist <= 0.0).all()), None
+                    capped + (d._impl.contact.dist <= 0.0).all(),
+                    leg | self._leg_touch(d, st.wall)), None
 
-        (d, flight, ngt, w, capped), _ = jax.lax.scan(
-            sub, (st.d, jp.array(0), st.no_grip_t, jp.zeros(3), jp.array(0)), jp.arange(ct.FRAME_SKIP))
-        return st._replace(d=d, ctrl=ctrl, no_grip_t=ngt), flight, w, capped
+        (d, flight, ngt, w, capped, leg), _ = jax.lax.scan(
+            sub, (st.d, jp.array(0), st.no_grip_t, jp.zeros(3), jp.array(0), jp.array(False)),
+            jp.arange(ct.FRAME_SKIP))
+        return st._replace(d=d, ctrl=ctrl, no_grip_t=ngt), flight, w, capped, leg
 
-    def update(self, T, st, action, flight, w_sum, z, con=None):
+    def _leg_touch(self, d, w):
+        """climb_task._attached's leg check at one substep (rl.legs): this wall's rungs, its
+        front wall and its extra one (parked: a floor far below)"""
+        if not len(self.legs):
+            return jp.array(False)
+        return legs.leg_touch(jp, self.legs, d.xpos, d.xmat, w.rung_c, w.rung_a, w.rung_h,
+                              w.slot_size[:, 0], w.rung_valid, jp.stack([w.front_pos, w.wall_pos]),
+                              jp.stack([_quat_z(w.front_quat), _quat_z(w.wall_quat)]))
+
+    def update(self, T, st, action, flight, w_sum, z, con=None, leg=False):
         """everything climb_task.step does after the physics -> (state, obs, reward,
         terminated, truncated, info). Separate from `physics` so `rl.mjx_check` can
         feed it C MuJoCo's own states and compare it with ClimbTask exactly. `con`:
-        `_contact` at the state, when it is not to be read from it (Warp)"""
+        `_contact` at the state, when it is not to be read from it (Warp); `leg`: a leg touched
+        in the substeps (`_leg_touch`)"""
         a = jp.clip(action, -1.0, 1.0)
         d, lesson, w = st.d, st.lesson, st.wall
         st, true, sen = self._sense(T, st, d, w_sum, z)
@@ -953,13 +969,15 @@ class MjxClimb:
         fell = d.xpos[self.base][2] < FALL_Z
         released = st.no_grip_t >= FREE_FALL_S
         timeout = d.time > w.timeout
-        why = jp.where(success, 1, jp.where(blowup, 5, jp.where(fell, 3, jp.where(
-            released, 4, jp.where(timeout, 2, jp.where(stalled, 6, 0))))))
+        # a leg on the wall or a rung (rl.legs) is no success, and is paid as a fall
+        leg = jp.asarray(leg, bool)
+        why = jp.where(success & ~leg, 1, jp.where(blowup, 5, jp.where(leg, 7, jp.where(fell, 3, jp.where(
+            released, 4, jp.where(timeout, 2, jp.where(stalled, 6, 0)))))))
         truncated = (why == 2) | (why == 6)
         terminated = (why != 0) & ~truncated
         # a fall (fell, released) gets back the live term charged since a hook last
         # touched a rung, as in ClimbTask
-        refund = jp.where((why == 3) | (why == 4), ct.K_REACH * (live - live_att).sum(), 0.0)
+        refund = jp.where((why == 3) | (why == 4) | (why == 7), ct.K_REACH * (live - live_att).sum(), 0.0)
         if 'refund' in self.ablate:      # the fall billed through the live term as well
             refund = jp.zeros_like(refund)
         r = jp.where(why == 5, ct.FAIL_R,       # a blowup is FAIL_R alone, as in ClimbTask
@@ -975,10 +993,10 @@ class MjxClimb:
 
     def step(self, T, st, action):
         """one env, one control step"""
-        st, flight, w, capped = self.physics(T, st, action)
+        st, flight, w, capped, leg = self.physics(T, st, action)
         key, k = jax.random.split(st.key)
         st, obs, r, term, trunc, info = self.update(T, st._replace(key=key), action, flight, w,
-                                                    self._normals(k, ct.STEP_NOISE))
+                                                    self._normals(k, ct.STEP_NOISE), leg=leg)
         # substeps in which the solver's MAX_CONTACTS were all in use (rl.mjx_scene)
         return st, obs, r, term, trunc, dict(info, capped=capped)
 
@@ -1018,27 +1036,28 @@ class MjxClimb:
         one = jax.vmap(lambda w, dyn, d: mjx.step(self._env_model(w, dyn), d))
 
         def sub(carry, i):
-            d, flight, ngt, w, capped = carry
+            d, flight, ngt, w, capped, leg = carry
             if self.dr:                  # `physics`'s lag, each env its own
                 d = d.replace(ctrl=jp.where((i < st.dyn['lag'])[:, None], st.ctrl, ctrl))
             d = one(st.wall, st.dyn, d)
             con, _, over = self._contacts(d)
             return (d, flight + ~(con > ct.HOLD_LOAD).any(-1),
                     jp.where((con > 0.0).any(-1), 0.0, ngt + self.dt),
-                    w + d.sensordata[:, self.s_gyro], capped + over), None
+                    w + d.sensordata[:, self.s_gyro], capped + over,
+                    leg | jax.vmap(self._leg_touch)(d, st.wall)), None
 
         z = jp.zeros(n, jp.int32)
-        (d, flight, ngt, w, capped), _ = jax.lax.scan(
-            sub, (d, z, st.no_grip_t, jp.zeros((n, 3)), z), jp.arange(ct.FRAME_SKIP))
+        (d, flight, ngt, w, capped, leg), _ = jax.lax.scan(
+            sub, (d, z, st.no_grip_t, jp.zeros((n, 3)), z, jp.zeros(n, bool)), jp.arange(ct.FRAME_SKIP))
         st = st._replace(d=d, ctrl=ctrl, no_grip_t=ngt)
         con, on, _ = self._contacts(d)
 
-        def upd(st, action, flight, w, con, on):
+        def upd(st, action, flight, w, con, on, leg):
             key, k = jax.random.split(st.key)
             return self.update(T, st._replace(key=key), action, flight, w,
-                               self._normals(k, ct.STEP_NOISE), (con, on))
+                               self._normals(k, ct.STEP_NOISE), (con, on), leg)
 
-        st, obs, r, term, trunc, info = jax.vmap(upd)(st, actions, flight, w, con, on)
+        st, obs, r, term, trunc, info = jax.vmap(upd)(st, actions, flight, w, con, on, leg)
         return st, obs, r, term, trunc, dict(info, capped=capped)
 
 

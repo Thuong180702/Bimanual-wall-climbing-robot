@@ -28,7 +28,7 @@ import numpy as np, mujoco
 from .estimator import Estimator, JOINTS, NU, THROAT_PT, triad, rotvec
 from .lessons import LESSONS, xml_path, rung_segments, spec_of, canon_axis
 from climbing_env import ClimbingEnv, GRIP_BAND, GRIP_SET
-from . import ROBOT, lidar
+from . import ROBOT, legs, lidar
 
 FRAME_SKIP = 20          # sim steps per control step: 0.002 s x 20 = 25 Hz
 CONTROL_DT = FRAME_SKIP * 0.002   # s; scene.xml's timestep, asserted in ClimbTask
@@ -607,6 +607,11 @@ class ClimbTask:
                        np.array([h for _, _, h in v]),
                        np.array([m.geom_size[m.geom(nm).id][0] for nm in self.segs]),
                        np.ones(len(v), bool))
+        # the legs swing in the air only (plan D2): one in a wall or a rung ends the episode
+        # (rl.legs; checked every substep in `_attached`). v2 has none.
+        self.legs = legs.LegRig(m)
+        self._walls = [np.array(x) for x in zip(*[f[1:] for f in legs.wall_faces(m)])]
+        self._leg_hit = False
         self.obs_dim = len(self.reset()[0])
 
     # ---- hardware-legal sensing -------------------------------------------
@@ -1061,6 +1066,10 @@ class ClimbTask:
         # one control step: the 21M policy let go and re-caught in 1-5 steps.
         if not any(c > HOLD_LOAD for c in con):
             self._flight += 1
+        if len(self.legs) and not self._leg_hit:
+            d = self.env.data
+            self._leg_hit = bool(legs.leg_touch(np, self.legs, d.xpos, d.xmat.reshape(-1, 3, 3),
+                                                *self._rungs, *self._walls))
         return any(c > 0.0 for c in con)
 
     def _gripping(self, side):
@@ -1209,7 +1218,7 @@ class ClimbTask:
     def step(self, action):
         a = np.clip(np.asarray(action, float), -1.0, 1.0)
         old, self.ctrl = self.ctrl, np.clip(self.ctrl + ACT_SCALE * a, self.lo, self.hi)
-        self._flight = 0
+        self._flight, self._leg_hit = 0, False
         for i in range(FRAME_SKIP):
             self.env.step(old if i < self.lag else self.ctrl)
         self._sense()
@@ -1345,11 +1354,15 @@ class ClimbTask:
                 'grabs': self.grabs.copy()}
         obs = self._obs()
         terminated, truncated = False, False
-        if self._success():
+        if self._success() and not self._leg_hit:
             r += SUCCESS_R
             terminated, info['reason'] = True, 'success'
         else:
             done, why = self.env.terminated()
+            # a leg on the wall or a rung (rl.legs): paid as a fall, whatever else this step was
+            if self._leg_hit and why != 'blowup':
+                done, why = True, 'leg_touch'
+                info['leg_touch'] = True
             # An observation that is not finite is a blowup as well: the estimator's
             # attitude is carried from step to step, so one degenerate IMU triad
             # (a zero accelerometer in free fall) would feed NaN to the learner for
@@ -1414,8 +1427,10 @@ def robot_check():
 
 def main():
     robot_check()
-    for k in sorted(LESSONS):
-        t = ClimbTask(k)
+    # a robot with legs hangs every lesson both ways with them clear (rl.legs: a touch ends it)
+    for k, mir in [(k, mir) for mir in ((False, True) if ROBOT == 'real' else (False,))
+                   for k in sorted(LESSONS)]:
+        t = ClimbTask(k, mirror=mir)
         o, _ = t.reset()
         assert np.isfinite(o).all()
         info = {}
@@ -1424,8 +1439,8 @@ def main():
             assert np.isfinite(o).all()
             assert not te and not tr, (k, info)
         assert t._confirmed('L') and t._confirmed('R'), k
-        print(f"lesson {k} {t.spec['name']:>20}: obs {t.obs_dim}, hang stable, "
-              f"dist {info['dist']:.2f} m")
+        print(f"lesson {k}{' mirrored' if mir else ''} {t.spec['name']:>20}: obs {t.obs_dim}, "
+              f"hang stable{', legs clear' if len(t.legs) else ''}, dist {info['dist']:.2f} m")
     t, rng = ClimbTask(1), np.random.default_rng(0)
     t.reset()
     ends = []
@@ -1436,6 +1451,36 @@ def main():
             ends.append(info.get('reason'))
             t.reset()
     print(f"random rollout: 300 steps, episode ends: {ends or 'none'}")
+
+    # A leg swung into the wall ends the episode in the control step it gets there, and not
+    # before: both thighs driven forward (hip pitch at full rate toward -90 deg, knees straight)
+    # on lesson 1, the leg geoms' true distance to every wall and rung (C MuJoCo's own, though
+    # nothing collides them) is still positive the step before, and the end is a fall's
+    if len(t.legs):
+        t.reset()
+        m, d = t.env.model, t.env.data
+        world = [g for g in range(m.ngeom) if m.geom(g).name.startswith(('wall_', 'rung_'))]
+        mine = [g for g in range(m.ngeom) if m.geom_contype[g] & legs.LEG]
+        gap = lambda: min(mujoco.mj_geomDistance(m, d, a, b, 0.5, None) for a in mine for b in world)
+        a = np.zeros(NU)
+        hp = [JOINTS.index('hip_%s_pitch' % sd) for sd in 'LR']
+        kn = [JOINTS.index('knee_%s' % sd) for sd in 'LR']
+        prev, k = gap(), 0
+        while True:
+            a[hp] = np.clip((np.radians(-90.0) - t.ctrl[hp]) / ACT_SCALE, -1, 1)
+            a[kn] = np.clip(-t.ctrl[kn] / ACT_SCALE, -1, 1)
+            o, r, te, tr, info = t.step(a)
+            k += 1
+            if te or tr:
+                break
+            prev = gap()
+            assert k < 100, "the legs never reached the wall"
+        last = gap()
+        assert info.get('reason') == 'leg_touch' and info.get('leg_touch') and te and not tr, info
+        assert prev > 0.0 and last < 0.02, (prev, last)
+        assert FAIL_R - 5.0 < r < FAIL_R + 1.0, r
+        print(f"leg test: thighs swung forward end lesson 1 at step {k} ({r:+.2f}), the legs "
+              f"{prev * 1000:.0f} mm clear the step before, {last * 1000:+.0f} mm at the end")
 
     # A NaN estimate -- what a zero accelerometer's triad leaves in the attitude it
     # carries -- ends the episode as a blowup at FAIL_R with a finite observation,

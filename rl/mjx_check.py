@@ -183,7 +183,7 @@ def check_task(lessons=(1, 2, 4, 7), steps=260):
             st = st._replace(d=mjx.put_data(mc, t.env.data), ctrl=jp.asarray(t.ctrl),
                              no_grip_t=jp.asarray(t.env._no_grip_t))
             st, oj, rj, tej, trj, ij = update(T, st, jp.asarray(a), t._flight,
-                                             jp.asarray(rec['w']), t.z)
+                                             jp.asarray(rec['w']), t.z, leg=t._leg_hit)
             n += 1
             why = REASONS[int(ij['reason'])]
             ok = [close('obs', oj, o, 1e-5), close('reward', rj, r),

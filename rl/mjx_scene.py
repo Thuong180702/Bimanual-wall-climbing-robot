@@ -100,6 +100,7 @@ also lives. `rl.mjx_check` does that.
 import hashlib, os
 import numpy as np, mujoco
 from . import SCENE
+from .legs import wall_faces
 from .lessons import LESSONS, OUT, PAD, canon_axis, hang_qpos, lesson_tag, xml_path
 
 N_RUNG = max(len(v['rungs']) for v in LESSONS.values())     # 4: lesson 5's staircase
@@ -409,23 +410,14 @@ def c_scene(lay, robot='simp'):
 def _layout(m, spec, hang):
     """a scene's rungs, walls and goals as data (lesson_layout), starting from lesson
     `hang`'s secured hang"""
-    rungs, walls = [], []
+    rungs = []
     for g in range(m.ngeom):
         if m.geom(g).name.startswith('rung_'):
             R = np.zeros(9)
             mujoco.mju_quat2Mat(R, m.geom_quat[g])
             rungs.append((m.geom(g).name, m.geom_pos[g].copy(), canon_axis(R.reshape(3, 3)[:, 2]),
                           float(m.geom_size[g][1]), float(m.geom_size[g][0])))
-    for g in range(m.ngeom):
-        if m.geom(g).name.startswith('wall_'):
-            c, sz = m.geom_pos[g], m.geom_size[g]
-            thin = int(np.argmin(sz))
-            n = np.zeros(3)
-            # the robot's side of the wall: the rungs stand proud of the face they
-            # belong to
-            near = min((r[1] for r in rungs), key=lambda p: np.linalg.norm(p - c))
-            n[thin] = np.sign(near[thin] - c[thin]) or 1.0
-            walls.append((m.geom(g).name, c + n * sz[thin], n))
+    walls = wall_faces(m)          # the robot's side: the rungs stand proud of their face
     assert len(rungs) <= N_RUNG and walls[0][0] == 'wall_front' and len(walls) <= 2, spec['name']
     return dict(rungs=rungs, walls=walls, goals=np.asarray(spec['goals'], float),
                 goal_rungs=[i for i, r in enumerate(rungs) if r[0] in spec['goal_rungs']],
