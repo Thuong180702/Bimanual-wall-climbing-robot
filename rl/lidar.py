@@ -51,7 +51,11 @@ class Rig:
     """what the model says about the lidars and what blocks them, as arrays"""
 
     def __init__(self, m):
-        self.lidar = np.array([m.site(n).id for n in NAMES])
+        # NAMES on v2; any robot's own lidar_* sites otherwise (the real robot's three Airy).
+        # ponytail: FOV_COS and RANGE stay the Mid-360's until the Airy's go in (plan Task 5b)
+        names = [m.site(i).name for i in range(m.nsite) if m.site(i).name.startswith('lidar_')]
+        assert set(names) == set(NAMES) or not set(names) & set(NAMES), names
+        self.lidar = np.array([m.site(n).id for n in (NAMES if set(names) == set(NAMES) else names)])
         occ = [i for i in range(m.nsite) if m.site(i).name.startswith('occ_')]
         typ = m.site_type[occ]
         known = {int(mujoco.mjtGeom.mjGEOM_CAPSULE), int(mujoco.mjtGeom.mjGEOM_CYLINDER),

@@ -624,7 +624,7 @@ def main():
           f"collision geoms, {full.nmesh} of them meshes), {m.npair} contact pairs, "
           f"{m.nsensordata} sensor values (scene.xml {full.nsensordata})")
     assert np.allclose(m.body_mass, full.body_mass) and np.allclose(m.body_inertia, full.body_inertia)
-    assert np.allclose(m.key_qpos, full.key_qpos) and m.nu == full.nu == 17
+    assert np.allclose(m.key_qpos, full.key_qpos) and m.nu == full.nu
     for k in sorted(LESSONS):
         e = ClimbingEnv(xml=c_path(k), success_z=1e9)
         e.reset()

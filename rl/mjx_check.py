@@ -40,6 +40,7 @@ each gets its own check, because a failure in one is invisible to the others:
 """
 import os, pickle, subprocess, sys, time
 import numpy as np
+from .estimator import NU
 
 # The policy the checks replay (--run to change): win17's best, 38.06M steps on the
 # full robot, lessons 1 and 2 and the steps below them. Frozen in the repo, so every
@@ -70,8 +71,8 @@ def _task(k, xml=None, seed=0):
 
 
 # where rl.climb_task._obs puts each hand's _near_rungs block (20 each): after q, dq, tau
-# and ctrl (4 x 17), the IMU (9), each hand's F/T and pad (2 x 7) and the goals (6)
-NEAR = (4 * 17 + 9 + 2 * 7 + 6, 4 * 17 + 9 + 2 * 7 + 6 + 20)
+# and ctrl (4 x NU), the IMU (9), each hand's F/T and pad (2 x 7) and the goals (6)
+NEAR = (4 * NU + 9 + 2 * 7 + 6, 4 * NU + 9 + 2 * 7 + 6 + 20)
 
 
 def _fromto_axes(o):
@@ -167,16 +168,16 @@ def check_task(lessons=(1, 2, 4, 7), steps=260):
             if pol and i >= 120:
                 a = pol(o[None])[0]
             elif i < 20:
-                a = np.zeros(17)
+                a = np.zeros(NU)
             elif i < 70:
-                a = rng.uniform(-0.5, 0.5, 17)
+                a = rng.uniform(-0.5, 0.5, NU)
                 a[[8, 16]] = -1.0
             elif i < 120:
-                a = rng.uniform(-0.3, 0.3, 17)
+                a = rng.uniform(-0.3, 0.3, NU)
                 a[8] = 1.0 if i < 95 else -1.0
                 a[16] = -1.0
             else:
-                a = rng.uniform(-1, 1, 17)
+                a = rng.uniform(-1, 1, NU)
             anchor = t.anchor
             o, r, te, tr, info = t.step(a)
             st = st._replace(d=mjx.put_data(mc, t.env.data), ctrl=jp.asarray(t.ctrl),
@@ -256,7 +257,7 @@ def check_stall():
     # nothing where the old one and the CPU succeed at 30.7 s (2026-10-23)
     end, n = [None] * 3, int((r9[-1] - go) + 3.0 / ct.CONTROL_DT)
     for k in range(max(n, int((rsi.STALL_S + 1.0) / ct.CONTROL_DT))):
-        a = np.zeros((3, 17), np.float32)
+        a = np.zeros((3, NU), np.float32)
         a[2] = z['action'][min(go + k, int(r9[-1]))]     # past its rows, its last step held
         _, _, _, term, trunc, info = b.step(a)
         for i in range(3):
@@ -282,7 +283,7 @@ def check_physics(lessons=(1, 2, 7, 8)):
     task = MjxClimb()
     step = jax.jit(task.step)
     reset = jax.jit(task.reset)
-    z = jp.zeros(17)
+    z = jp.zeros(NU)
     for k in lessons:
         li = LESSON_KEYS.index(k)
         t = _task(k, c_path(k))
@@ -293,7 +294,7 @@ def check_physics(lessons=(1, 2, 7, 8)):
         j0 = np.asarray(task._contact(st.d)[0])
         base_c, base_j = t.env.data.xpos[t.env.base].copy(), np.asarray(st.d.xpos[task.base])
         for _ in range(50):                                   # 2 s of hanging still
-            t.step(np.zeros(17))
+            t.step(np.zeros(NU))
             st, *_ = step(task.tables, st, z)
         cs = [t._contact(s)[0] for s in 'LR']
         js = np.asarray(task._contact(st.d)[0])
@@ -321,7 +322,7 @@ def check_physics(lessons=(1, 2, 7, 8)):
     t.env.data.xfrc_applied[t.env.base] = f
     st = st._replace(d=st.d.replace(xfrc_applied=st.d.xfrc_applied.at[task.base].set(jp.asarray(f))))
     for _ in range(150):
-        t.step(np.zeros(17))
+        t.step(np.zeros(NU))
         st, *_ = step(task.tables, st, z)
     mc_ = (t._throat_true('R') - p0c) @ ax * 1e3
     mj_ = (np.asarray(task._throat_true(st.d))[1] - p0j) @ ax * 1e3
@@ -350,7 +351,7 @@ def check_physics(lessons=(1, 2, 7, 8)):
     o, _ = t.reset()
     eq, ef = [], []
     for i in range(300):
-        a = pol[0](o[None])[0] if pol else rng.uniform(-0.5, 0.5, 17)
+        a = pol[0](o[None])[0] if pol else rng.uniform(-0.5, 0.5, NU)
         d0 = mjx.put_data(t.env.model, t.env.data)
         ctrl = np.clip(t.ctrl + ct.ACT_SCALE * np.clip(a, -1, 1), task.lo, task.hi)
         o, r, te, tr, _ = t.step(a)
@@ -374,7 +375,7 @@ def check_physics(lessons=(1, 2, 7, 8)):
         o, _ = t.reset()
         rng = np.random.default_rng(0)
         for i in range(400):
-            a = pol[0](o[None])[0] if pol else rng.uniform(-1, 1, 17)
+            a = pol[0](o[None])[0] if pol else rng.uniform(-1, 1, NU)
             o, r, te, tr, _ = t.step(a)
             seen.append(t.env.data.ncon)
             if te or tr:
@@ -396,7 +397,7 @@ def check_physics(lessons=(1, 2, 7, 8)):
     d = b.state.d
     b.state = b.state._replace(d=d.replace(qvel=d.qvel.at[0, 0].set(jp.nan)),
                                Rf=b.state.Rf.at[1].set(jp.nan))
-    z3 = np.zeros((3, 17), np.float32)
+    z3 = np.zeros((3, NU), np.float32)
     obs, end, r, term, trunc, info = b.step(z3)
     why = [REASONS[int(x)] for x in np.asarray(info['reason'])]
     assert why == ['blowup', 'blowup', ''] and np.allclose(np.asarray(r)[:2], ct.FAIL_R), (why, r)
@@ -423,7 +424,7 @@ def check_physics(lessons=(1, 2, 7, 8)):
             seq = [np.asarray(b.reset())]
             rng = np.random.default_rng(1)
             for _ in range(20):
-                obs, end, r, term, trunc, info = b.step(rng.uniform(-1, 1, (16, 17)).astype(np.float32))
+                obs, end, r, term, trunc, info = b.step(rng.uniform(-1, 1, (16, NU)).astype(np.float32))
                 seq += [np.asarray(obs), np.asarray(r)]
             runs.append((shared.pairs, seq))
     gap = max(float(np.abs(x - y).max() / max(1.0, np.abs(y).max())) for x, y in zip(runs[0][1], runs[1][1]))
@@ -510,7 +511,7 @@ def check_model(lessons=(1, 2), episodes=3, below=(0.35, 0.45, 0.55)):
             rf, rs = mf.geom(arms).id, msm.geom(arms).id
         for _ in range(episodes):
             o, _ = F.reset()
-            a = np.zeros(17)
+            a = np.zeros(NU)
             for i in range(steps or 10 ** 9):
                 a = act(o, a, rng)
                 for f in ('qpos', 'qvel', 'act', 'qacc_warmstart', 'ctrl'):
@@ -563,7 +564,7 @@ def check_model(lessons=(1, 2), episodes=3, below=(0.35, 0.45, 0.55)):
             f"{label}: one control step from the same state takes the simplified robot "
             f"{np.median(q):.1e} rad / {np.median(x):.2f} mm from the full one (p50)")
 
-    gait = lambda o, a, rng: pol[0](o[None])[0] if pol else rng.uniform(-0.5, 0.5, 17)
+    gait = lambda o, a, rng: pol[0](o[None])[0] if pol else rng.uniform(-0.5, 0.5, NU)
     for k in lessons:
         compare(f"lesson {k}, the full robot's gait", _task(k), _task(k, c_path(k)), gait, hooks=True)
 
@@ -590,7 +591,7 @@ def check_model(lessons=(1, 2), episodes=3, below=(0.35, 0.45, 0.55)):
         f"one, p90 {p90:.0f} N apart ({m.sum()} states): worse than the known 3.3x, 689 N")
 
     # a row under the hang: lesson 1 with one more full row dz lower, both robots
-    wander = lambda o, a, rng: np.clip(0.8 * a + 0.6 * rng.normal(0, 1, 17), -1, 1)
+    wander = lambda o, a, rng: np.clip(0.8 * a + 0.6 * rng.normal(0, 1, NU), -1, 1)
     os.makedirs(OUT, exist_ok=True)
     for dz in below:
         spec = dict(LESSONS[1], title=f'lesson 1 with a row {dz} m under the hang',
@@ -791,7 +792,7 @@ def _warp_right(lessons=(1, 2, 7, 8), episodes=24):
     b = Batch(1, task=task)
     step = jax.jit(task.step_batch)
     throats = jax.jit(jax.vmap(task._throat_true))
-    z = np.zeros((1, 17), np.float32)
+    z = np.zeros((1, NU), np.float32)
     over = 0
 
     def start(k):
@@ -805,7 +806,7 @@ def _warp_right(lessons=(1, 2, 7, 8), episodes=24):
         st = start(k)
         base0 = np.asarray(st.d.xpos[0, task.base])
         for _ in range(50):                                   # 2 s of hanging still
-            t.step(np.zeros(17))
+            t.step(np.zeros(NU))
             st, *_, info = step(task.tables, st, z)
             over += int(np.asarray(info['capped']).sum())
         cs, js = [t._contact(s)[0] for s in 'LR'], np.asarray(info['touch'])[0]
@@ -827,7 +828,7 @@ def _warp_right(lessons=(1, 2, 7, 8), episodes=24):
     t.env.data.xfrc_applied[t.env.base] = f
     st = st._replace(d=st.d.replace(xfrc_applied=st.d.xfrc_applied.at[0, task.base].set(jp.asarray(f))))
     for _ in range(150):
-        t.step(np.zeros(17))
+        t.step(np.zeros(NU))
         st, *_ = step(task.tables, st, z)
     mc_ = (t._throat_true('R') - p0c) @ ax * 1e3
     mj_ = (np.asarray(throats(st.d))[0, 1] - p0j) @ ax * 1e3
@@ -844,7 +845,7 @@ def _warp_right(lessons=(1, 2, 7, 8), episodes=24):
     st0 = start(1)
     eq, ef = [], []
     for i in range(300):
-        a = pol[0](o[None])[0] if pol else rng.uniform(-0.5, 0.5, 17)
+        a = pol[0](o[None])[0] if pol else rng.uniform(-0.5, 0.5, NU)
         dc = mjx.put_data(t.env.model, t.env.data)
         st = st0._replace(d=st0.d.replace(**{f: jp.asarray(getattr(dc, f))[None] for f in task.public}),
                           ctrl=jp.asarray(t.ctrl, jp.float32)[None])
@@ -872,7 +873,7 @@ def _warp_right(lessons=(1, 2, 7, 8), episodes=24):
     d = bw.state.d
     bw.state = bw.state._replace(d=d.replace(qvel=d.qvel.at[0, 0].set(jp.nan)),
                                  Rf=bw.state.Rf.at[1].set(jp.nan))
-    zb = np.zeros((episodes, 17), np.float32)
+    zb = np.zeros((episodes, NU), np.float32)
     obs, end, r, term, trunc, info = bw.step(zb)
     why = [REASONS[int(x)] for x in np.asarray(info['reason'])]
     assert why[:2] == ['blowup', 'blowup'] and not any(why[2:]), f"a NaN on Warp ended as {why}"
@@ -944,7 +945,7 @@ def _warp_speed(impl, envs, steps=20):
                       np.random.default_rng(0), BANK))
     b.reset()
     rng = np.random.default_rng(1)
-    a = rng.uniform(-1, 1, (envs, 17)).astype(np.float32)
+    a = rng.uniform(-1, 1, (envs, NU)).astype(np.float32)
     jax.block_until_ready(b.step(a))                         # compile
     t0 = time.perf_counter()
     for _ in range(steps):
@@ -980,7 +981,7 @@ def check_dr(impl='jax'):
         return np.asarray(b.state.d.qpos)
 
     q0 = start()
-    b.step(np.ones((5, 17), np.float32))
+    b.step(np.ones((5, NU), np.float32))
     moved = np.abs(np.asarray(b.state.d.qpos) - q0)[:, 7:].sum(1)
     print(f"dr ({impl}): joints moved in one step, setpoint 20 ms late {moved[4]:.4f} rad, on time {moved[0]:.4f} rad")
     assert moved[4] < 0.9 * moved[0], "the lag dr draws does not hold the old setpoint"
@@ -989,7 +990,7 @@ def check_dr(impl='jax'):
     limit = TQ * np.asarray(task.mc.actuator_forcerange[:, 1])
     load, tau, alive = [], [], np.ones(5, bool)
     for _ in range(25):
-        *_, term, trunc, info = b.step(np.zeros((5, 17), np.float32))
+        *_, term, trunc, info = b.step(np.zeros((5, NU), np.float32))
         alive &= ~np.asarray(term | trunc)      # a reset draws the env new dynamics
         load.append(np.asarray(info['touch']).sum(1))
         if alive[3] and len(tau) < 5:
@@ -1026,7 +1027,7 @@ def check_ablate():
     task = MjxClimb(ablate=REWARD_ABLATIONS)
     T = task.tables
     st, _ = jax.jit(task.reset)(T, LESSON_KEYS.index(1), jax.random.PRNGKey(0))
-    st, _, _, _, _, info = jax.jit(task.step)(T, st, np.zeros(17, np.float32))
+    st, _, _, _, _, info = jax.jit(task.step)(T, st, np.zeros(NU, np.float32))
     thr, g = np.asarray(task._throat_true(st.d)), np.asarray(st.wall.goals)
     line = np.linalg.norm(thr - g, axis=1).sum()
     print(f"ablate: live potential {float(info['live']):.4f} m, straight lines to the goals {line:.4f} m")
@@ -1034,7 +1035,7 @@ def check_ablate():
     touch = np.asarray(info['touch'])
     print(f"ablate: hang read as {touch} N by distance (holds within {HOLD_DIST * 1000:.0f} mm)")
     assert (touch > ct.HOLD_LOAD).all(), "--ablate hold misses the start hang's holds"
-    a = np.full(17, -1.0, np.float32)                # every setpoint one way: the hooks move
+    a = np.full(NU, -1.0, np.float32)                # every setpoint one way: the hooks move
     r = {}
     for name, t in (('method', MjxClimb()), ('oneway', MjxClimb(ablate=('oneway',)))):
         s0, _ = jax.jit(t.reset)(t.tables, LESSON_KEYS.index(1), jax.random.PRNGKey(0))

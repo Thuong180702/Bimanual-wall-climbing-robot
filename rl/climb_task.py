@@ -25,7 +25,7 @@ fingers included.
 """
 from fractions import Fraction
 import numpy as np, mujoco
-from .estimator import Estimator, JOINTS, THROAT_PT, triad, rotvec
+from .estimator import Estimator, JOINTS, NU, THROAT_PT, triad, rotvec
 from .lessons import LESSONS, xml_path, rung_segments, spec_of, canon_axis
 from climbing_env import ClimbingEnv, GRIP_BAND, GRIP_SET
 from . import lidar
@@ -67,7 +67,7 @@ MAP_ROT_SIG = 0.0175     # rad (1 deg): its direction -- 5 mm at each end of a 0
 MAP_END_SIG = 0.01       # m: each END along the axis: the angular precision (0.15 deg, 3 mm
                          # at 1 m) and the points' spacing along it. Where an end is HIDDEN
                          # is rl.lidar's business: the map ends where the seen part does
-SEN_SHAPE = dict(q=(17,), dq=(17,), tau=(17,), acc=(3,), gyro=(3,), mag=(3,),
+SEN_SHAPE = dict(q=(NU,), dq=(NU,), tau=(NU,), acc=(3,), gyro=(3,), mag=(3,),
                  f=(2, 3), t=(2, 3), pad=(2,))
 SEN_SIG = dict(q=0.002, dq=0.05, tau=0.3, acc=0.05, gyro=0.005, mag=0.005,   # white, a reading
                f=0.5, t=0.02, pad=1.0)   # rad, rad/s, N.m, m/s^2, rad/s, field (0.5), N, N.m, N
@@ -1104,7 +1104,7 @@ class ClimbTask:
         push *= self.weight
         m, d = self.env.model, self.env.data
         tb = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, 'torso_upper')
-        shut = np.zeros(17)
+        shut = np.zeros(NU)
         shut[[JOINTS.index('finger_L'), JOINTS.index('finger_R')]] = -1.0
         out = 0
         for sign in (1.0, -1.0):
@@ -1367,14 +1367,44 @@ class ClimbTask:
         return np.where(np.isfinite(obs), obs, np.float32(0.0)), r, terminated, truncated, info
 
 
+def robot_check():
+    """the robot rl.ROBOT names, as every module here sees it: its drives in qpos order, the
+    observation as wide as its drives make it (145 for v2's 17, +4 a drive), and rl.plan's
+    mirror a true mirror image -- every left body where its right one goes, at random poses"""
+    from . import ROBOT, SCENE
+    from .estimator import NU
+    from .plan import mirror_joints
+    m = mujoco.MjModel.from_xml_path(SCENE)
+    d, rng = mujoco.MjData(m), np.random.default_rng(0)
+    assert m.nu == NU == len(JOINTS) == m.nq - 7, (m.nu, NU, m.nq)
+    assert [m.joint(m.actuator_trnid[i][0]).name for i in range(m.nu)] == JOINTS
+    lo, hi = m.jnt_range[1:].T
+    q = rng.uniform(lo, hi, (20, NU))
+    assert np.allclose(mirror_joints(mirror_joints(q)), q)
+    for row, mir in zip(q, mirror_joints(q)):
+        pos = []
+        for v in (row, mir):
+            d.qpos[:] = 0.0
+            d.qpos[3], d.qpos[7:] = 1.0, v
+            mujoco.mj_kinematics(m, d)
+            pos.append(d.xpos.copy())
+        for b in range(m.nbody):
+            n = m.body(b).name
+            r = m.body(n[:-1] + 'R').id if n.endswith('_L') else m.body(n[:-1] + 'L').id if n.endswith('_R') else b
+            assert np.allclose(pos[0][b] * (1, -1, 1), pos[1][r], atol=1e-9), (n, pos[0][b], pos[1][r])
+    print(f"robot {ROBOT}: {NU} drives in qpos order, mirror_joints a mirror image at 20 random poses")
+    return NU
+
+
 def main():
+    robot_check()
     for k in sorted(LESSONS):
         t = ClimbTask(k)
         o, _ = t.reset()
         assert np.isfinite(o).all()
         info = {}
         for _ in range(50):                       # 2 s of hanging still
-            o, r, te, tr, info = t.step(np.zeros(17))
+            o, r, te, tr, info = t.step(np.zeros(NU))
             assert np.isfinite(o).all()
             assert not te and not tr, (k, info)
         assert t._confirmed('L') and t._confirmed('R'), k
@@ -1384,7 +1414,7 @@ def main():
     t.reset()
     ends = []
     for _ in range(300):
-        o, r, te, tr, info = t.step(rng.uniform(-1, 1, 17))
+        o, r, te, tr, info = t.step(rng.uniform(-1, 1, NU))
         assert np.isfinite(o).all() and np.isfinite(r)
         if te or tr:
             ends.append(info.get('reason'))
@@ -1396,7 +1426,7 @@ def main():
     # never hands NaN to the learner (rl.mjx_check holds the GPU path to the same)
     t.reset()
     t._Rf = np.full((3, 3), np.nan)
-    o, r, te, tr, info = t.step(np.zeros(17))
+    o, r, te, tr, info = t.step(np.zeros(NU))
     assert info.get('reason') == 'blowup' and r == FAIL_R and te and np.isfinite(o).all(), \
         (info.get('reason'), r, te)
     print("blowup test: a NaN estimate ends the episode at FAIL_R, observation finite")
@@ -1409,7 +1439,7 @@ def main():
     t.reset()
     idle = 0.0
     while True:
-        _, r, te, tr, info = t.step(np.zeros(17))
+        _, r, te, tr, info = t.step(np.zeros(NU))
         idle += r
         if te or tr:
             break
@@ -1422,7 +1452,7 @@ def main():
     # -21 on every lesson, and a fall cost -34, which priced every attempt out
     t = ClimbTask(1, noise=False)
     t.reset()
-    a = np.zeros(17)
+    a = np.zeros(NU)
     a[[JOINTS.index('finger_L'), JOINTS.index('finger_R')]] = 1.0
     a[[JOINTS.index('wrist_L_flexion'), JOINTS.index('wrist_R_flexion')]] = -1.0
     fall = 0.0
@@ -1458,7 +1488,7 @@ def main():
     moved_while_held, held, n, slid, paid = 0.0, 0, 0, 0.0, 0.0
     prev = t._dist()
     for _ in range(150):
-        _, r, te, tr, info = t.step(np.zeros(17))
+        _, r, te, tr, info = t.step(np.zeros(NU))
         slid += info['slide']
         paid += info['bank']
         now = t._dist()
@@ -1499,7 +1529,7 @@ def main():
     t._contact = lambda s: (0.0, set()) if s == 'L' else real_con(s)
     charged = []
     for _ in range(grace + 30):
-        _, r, te, tr, info = t.step(np.zeros(17))
+        _, r, te, tr, info = t.step(np.zeros(NU))
         charged.append(info['parked'])
         if te or tr:
             break
@@ -1528,7 +1558,7 @@ def main():
     charged, longest, run = 0, 0, 0
     for _ in range(600):
         k['i'] += 1
-        _, _, te, tr, info = t.step(np.zeros(17))
+        _, _, te, tr, info = t.step(np.zeros(NU))
         charged += info['parked'] > 0
         run = run + 1 if info['off'] else 0
         longest = max(longest, run)
@@ -1546,7 +1576,7 @@ def main():
     t.reset()
     stale_at, n = None, int(STALE_AFTER / (FRAME_SKIP * t.dt))
     for i in range(n + 60):
-        _, _, te, tr, info = t.step(np.zeros(17))
+        _, _, te, tr, info = t.step(np.zeros(NU))
         if info['stale'] > 0 and stale_at is None:
             stale_at = i + 1
         if te or tr:
@@ -1560,7 +1590,7 @@ def main():
     t.reset()
     eff, fig = [], []
     for _ in range(200):
-        _, _, te, tr, info = t.step(np.zeros(17))
+        _, _, te, tr, info = t.step(np.zeros(NU))
         eff.append(info['effort']); fig.append(info['fight'])
         if te or tr:
             break
@@ -1577,7 +1607,7 @@ def main():
     fi = JOINTS.index('finger_L')
     assert t._holding()[0], "the hang keyframe should start out holding"
     t.reset()
-    act = np.zeros(17)
+    act = np.zeros(NU)
     act[fi] = +1.0
     for _ in range(120):
         _, _, te, tr, _ = t.step(act)
@@ -1614,7 +1644,7 @@ def main():
     rng = np.random.default_rng(7)
     inband, n_loaded = 0, 0
     for k in range(200):
-        act = rng.uniform(-0.6, 0.6, 17)
+        act = rng.uniform(-0.6, 0.6, NU)
         act[fi] = -1.0
         act[JOINTS.index('finger_R')] = -1.0
         _, _, te, tr, _ = t.step(act)
@@ -1666,7 +1696,7 @@ def main():
     t._holding = lambda: np.array([flick[0], True])   # left hold flickers on load
     for i in range(80):
         flick[0] = (i // 5) % 2 == 0
-        _, _, te, tr, info = t.step(np.zeros(17))
+        _, _, te, tr, info = t.step(np.zeros(NU))
         paid += abs(info['bank'])
         if te or tr:
             break
@@ -1719,7 +1749,7 @@ def main():
     rng = np.random.default_rng(5)
     e_f, e_t = [], []
     for k in range(200):
-        _, _, te, tr, _ = t.step(rng.uniform(-0.7, 0.7, 17) if k < 150 else np.zeros(17))
+        _, _, te, tr, _ = t.step(rng.uniform(-0.7, 0.7, NU) if k < 150 else np.zeros(NU))
         R_true = t.env.data.xmat[torso].reshape(3, 3)
         e_f.append(np.linalg.norm(rotvec(t._Rf.T @ R_true)))
         e_t.append(np.linalg.norm(rotvec(triad(t.imu_s['accel'], t.imu_s['mag']).T @ R_true)))
@@ -1783,7 +1813,7 @@ def main():
     # body is along it, and the anchor follows the creep; on a flat wall (lesson 1) it
     # cannot say (`along_seen`), and the anchor stays where it was, stale by the creep.
     # With the sensors exact, so this is the mechanism; the sensor test has the noise.
-    z = np.zeros(17)
+    z = np.zeros(NU)
 
     def pull(k):
         t = ClimbTask(k, noise=False)
@@ -1889,7 +1919,7 @@ def main():
     first, rng = t.seen.copy(), np.random.default_rng(1)
     for _ in range(150):
         before = t.seen.copy()
-        _, _, te, tr, _ = t.step(rng.uniform(-0.6, 0.6, 17))
+        _, _, te, tr, _ = t.step(rng.uniform(-0.6, 0.6, NU))
         assert (t.seen >= before).all(), "the map forgot a cell"
         if te or tr:
             break
@@ -1982,7 +2012,7 @@ def main():
     t._contact = lambda s_: st[s_]
     t._hand_dists = lambda: st['d'].copy()
     t._throat_true = lambda s_: st['thr'][s_].copy()
-    z = np.zeros(17)
+    z = np.zeros(NU)
     uL = t.goals[0] - st['thr']['L']
     uL /= np.linalg.norm(uL)
     # a supported reach: left off while the right holds, 0.3 m toward the goal.
@@ -2192,7 +2222,7 @@ def main():
     live0 = float(t._live().sum())
     prev_dh = t._hand_dists().copy()
     for _ in range(400):
-        a = rng.uniform(-1, 1, 17)
+        a = rng.uniform(-1, 1, NU)
         _, r, te, tr, info = t.step(a)
         # strip every per-step cost; what is left must be the two potential terms.
         # Each cost added to the reward has to be added here too -- the assert below

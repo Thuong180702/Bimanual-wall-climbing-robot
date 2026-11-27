@@ -57,7 +57,7 @@ import jax, jax.numpy as jp
 # were made without it. A V100 has no TF32, so there this changes nothing.
 jax.config.update('jax_default_matmul_precision', 'highest')
 from mujoco import mjx
-from .estimator import JOINTS, THROAT_PT, MAG_WORLD
+from .estimator import JOINTS, NU, THROAT_PT, MAG_WORLD
 from climbing_env import ClimbingEnv, GRIP_BAND, GRIP_SET
 from . import climb_task as ct, lidar, rsi
 from .lessons import LESSONS, canon_axis, hang_qpos
@@ -150,7 +150,7 @@ def _triad(up, mag):
 class State(NamedTuple):
     d: mjx.Data
     lesson: jax.Array          # index into LESSON_KEYS
-    ctrl: jax.Array            # (17,) setpoints
+    ctrl: jax.Array            # (NU,) setpoints
     key: jax.Array
     no_grip_t: jax.Array       # ClimbingEnv._no_grip_t: s since any hook touched a rung
     # the estimator (climb_task._sense)
@@ -1142,7 +1142,7 @@ def bench(n, steps=20, impl='jax'):
     lessons 1..3 -- the collision pairs families 1..3 need, what training runs early"""
     print(f"{n} envs on {jax.devices()[0].device_kind}, {impl}: building and compiling first")
     b = Batch(n, impl=impl)
-    a = np.zeros((n, 17), np.float32)
+    a = np.zeros((n, NU), np.float32)
     for fit in (False, True):
         if fit:
             b.fit = True

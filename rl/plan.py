@@ -414,7 +414,7 @@ def mirror_joints(rows):
     """joint rows (rl.estimator.JOINTS' order) y -> -y: each arm's joints the other's, those
     turning about an axis that mirrors onto its own reverse negated"""
     from .estimator import JOINTS
-    neg = ('waist_yaw', 'abduction', 'rotation', 'roll', 'deviation')
+    neg = ('yaw', 'abduction', 'rotation', 'roll', 'deviation')   # about x or z: mirrored to its reverse
     rows = np.asarray(rows, float)
     out = np.empty_like(rows)
     for i, n in enumerate(JOINTS):

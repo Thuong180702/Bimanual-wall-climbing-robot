@@ -25,9 +25,9 @@ import hashlib
 import os
 import re
 import numpy as np
-from . import SCENE, URDF
+from . import MODEL, SCENE
 
-OUT = os.path.join(URDF, 'lessons')
+OUT = os.path.join(MODEL, 'lessons')
 
 # scene.xml's walls, 8 m long and 6 m deep: every layout here fits, mirrored too --
 # lesson 5's staircase ends 2.45 m along and 1.15 m down

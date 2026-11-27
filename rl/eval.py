@@ -37,12 +37,15 @@ except ImportError as e:
 
 from . import climb_task as ct
 from .climb_task import ClimbTask
+from .estimator import NU
 from .lessons import LESSONS, lesson_key
 
 
 WALL_SEED = 2 ** 40      # + family: past every seed + timesteps a training run draws walls from
-RATED = {120.0: 48.0, 72.0: 24.0, 24.0: 8.0}   # N.m, peak -> continuous rating: AK80-64, AK60-39,
-                                               # AK45-36 (CubeMars datasheets, urdf/README.md)
+# N.m, each drive's continuous rating, from its datasheet via the robot's actuator table
+# (urdf/_actuators.json: CubeMars AK80-64 / AK60-39 / AK45-36 on v2; urdf/real/: ENCOS and the rest)
+from . import MODEL as _MODEL
+RATED = {k: v['rated_Nm'] for k, v in json.load(open(os.path.join(_MODEL, '_actuators.json')))['actuators'].items()}
 # --cond: what each condition scales. noise: every sensor, SLAM and map sigma (climb_task's
 # module constants, so for the whole process); the rest the episode's own model
 CONDS = ('noise', 'mass', 'torque', 'friction', 'lag', 'kp')   # kp: every servo's stiffness x
@@ -106,7 +109,7 @@ class Lesson(gym.Env):
         perturb(self.task, cond or {})
         self.tau = [] if torque else None    # each episode's actuator torques, a row a control step
         self.observation_space = gym.spaces.Box(-np.inf, np.inf, (self.task.obs_dim,), np.float32)
-        self.action_space = gym.spaces.Box(-1.0, 1.0, (17,), np.float32)
+        self.action_space = gym.spaces.Box(-1.0, 1.0, (NU,), np.float32)
 
     def reset(self, seed=None, options=None):
         super().reset(seed=seed)
@@ -129,7 +132,7 @@ def torque_report(task, episodes):
     out = {}
     for i in range(m.nu):
         peak = float(getattr(task, 'peak0', m.actuator_forcerange[:, 1])[i])
-        rated = RATED[peak]
+        rated = RATED[m.actuator(i).name[4:]]
         x = np.concatenate([e[:, i] for e in eps])
         longest = 0
         for e in eps:                        # the longest run of steps over the rating
@@ -190,7 +193,7 @@ def run(venv, episodes, policy=None):
     ok, dists, why = 0, [], []
     while len(why) < episodes:
         if policy is None:
-            act = np.zeros((1, 17), np.float32)
+            act = np.zeros((1, NU), np.float32)
         else:
             act, _ = policy.predict(obs, deterministic=True)
         obs, _, dones, infos = venv.step(act)
@@ -336,7 +339,7 @@ def open_loop(run_dir, ck, families, episodes, robot, device, jsonl, cond=None):
                 if k < len(plan):
                     a = np.clip((plan[k] - t.ctrl) / ct.ACT_SCALE, -1, 1) if found else plan[k]
                 else:
-                    a = np.zeros(17)                     # the last setpoints held
+                    a = np.zeros(NU)                     # the last setpoints held
                 _, _, te, tr, info = env.step(a)
                 if te or tr:
                     why = info.get('reason', 'timeout')

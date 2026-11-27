@@ -65,6 +65,7 @@ except ImportError as e:
 
 from . import SCENE, hardware, rsi, walls as W
 from .climb_task import CONTROL_DT
+from .estimator import NU
 from .lessons import LESSONS
 
 UNLOCK_AT = 0.70     # a family's gate: this success rate over its last WINDOW walls from the hang,
@@ -205,7 +206,7 @@ class MjxVecEnv(VecEnv):
         self.capped = self.substeps = 0  # substeps with the solver's contact cap full, of all
         dim = np.asarray(self.batch.reset()).shape[1]
         super().__init__(n, gym.spaces.Box(-np.inf, np.inf, (dim,), np.float32),
-                         gym.spaces.Box(-1.0, 1.0, (17,), np.float32))
+                         gym.spaces.Box(-1.0, 1.0, (NU,), np.float32))
 
     def set_bank(self, layouts):
         self.batch.set_bank(layouts)

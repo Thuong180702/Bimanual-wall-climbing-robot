@@ -156,6 +156,8 @@ Truyền động 4 khâu / thanh-tay quay mô hình hóa bằng khớp thẳng, 
 - [ ] **Step 4: chạy** `ROBOT=v2`: `python -m rl.climb_task`, `python -m rl.train_ppo --self-check`, `python -m rl.mjx_check task physics` (taskpolicy -b) → như trước; `robot_stamp()` v2 không đổi. `ROBOT=real`: `ClimbTask(1).reset()` chạy, obs 193.
 - [ ] **Step 5: commit.**
 
+**Đã làm (2026-11-27):** `rl.ROBOT` (`v2` | `real`), `rl.MODEL`, `JOINTS`/`NU` đọc từ scene, bài học sinh vào `urdf/real/lessons/`, `RATED` từ `_actuators.json`, `mirror_joints` đảo dấu mọi khớp `yaw` (test bắt được lỗi cũ: `calf_L` lệch 0.2 m), lidar lấy site `lidar_*` của robot (FOV vẫn Mid-360 tới Task 5b). `robot_check()` PASS cả hai; v2: `python -m rl.climb_task` OK, `train_ppo --self-check` OK; real: `ClimbTask(1)` obs 193, treo yên 2 s. Chưa chạy `rl.mjx_check` đầy đủ (chỉ import) — Task 5. Không cần đổi `robot_stamp`: scene khác thì băm khác.
+
 ## Phase 3 — Hằng số đo trên robot (đo lại, không gõ tay)
 
 ### Task 3: móc, tầm với, tường, bài học

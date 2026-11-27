@@ -9,14 +9,14 @@ which is exactly what the hardware would have.
 What is left of the classical controller (removed 2026-09-30; its IK, planner and
 routing are in git history): the one piece the RL task was built on.
 """
+import re
 import numpy as np, mujoco
+from . import SCENE
 
-# 17 drives, in actuator order (== qpos[7:] order)
-JOINTS = ['waist_yaw',
-          'shoulder_L_flexion', 'shoulder_L_abduction', 'shoulder_L_rotation', 'elbow_L',
-          'forearm_L_roll', 'wrist_L_flexion', 'wrist_L_deviation', 'finger_L',
-          'shoulder_R_flexion', 'shoulder_R_abduction', 'shoulder_R_rotation', 'elbow_R',
-          'forearm_R_roll', 'wrist_R_flexion', 'wrist_R_deviation', 'finger_R']
+# the drives, in actuator order (== qpos[7:] order): v2's 17, and on a robot with legs its 12 leg
+# drives after them. Read off the scene's text, not compiled: every module imports this
+JOINTS = re.findall(r'<position name="act_(\w+)"', open(SCENE).read())
+NU = len(JOINTS)
 
 # measured on the hang: where a rung settles inside the hook's throat
 THROAT_PT = np.array([0.023, 0.0, -0.085])

@@ -26,3 +26,6 @@ cad/tmp/
 
 # the Mid-360 scan pattern (rl/slam_test.py fetches it), not ours to redistribute
 slam/vendor/
+
+# generated per robot (rl.lessons) under its own model directory
+urdf/*/lessons/

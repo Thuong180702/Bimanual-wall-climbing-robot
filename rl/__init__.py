@@ -14,7 +14,12 @@ import os, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 URDF = os.path.join(ROOT, 'urdf')
-SCENE = os.path.join(URDF, 'scene.xml')
+# which robot: 'v2' (the paper's, urdf/scene.xml) or 'real' (the locked real robot with legs,
+# urdf/real/scene.xml, cad/tools/gen_real.py). Everything robot-sized is read off its scene.
+ROBOT = os.environ.get('ROBOT', 'v2')
+assert ROBOT in ('v2', 'real'), ROBOT
+MODEL = URDF if ROBOT == 'v2' else os.path.join(URDF, ROBOT)
+SCENE = os.path.join(MODEL, 'scene.xml')
 if URDF not in sys.path:            # climbing_env.py lives next to scene.xml
     sys.path.insert(0, URDF)
 
