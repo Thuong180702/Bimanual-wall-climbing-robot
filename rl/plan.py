@@ -45,13 +45,14 @@ import numpy as np, mujoco
 from . import FIXTURES
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = os.path.join(os.path.dirname(HERE), 'out', 'plan')
+from . import ROBOT
+OUT = os.path.join(os.path.dirname(HERE), 'out', 'plan' if ROBOT == 'v2' else f'plan_{ROBOT}')   # a robot's own chains
 PRE, SUB = 0.045, 20          # m the throat goes over a rung before seating; substeps a control step
 HILL_TOL = 0.01
 TURN_X = 0.7
 OPEN, SHUT = 0.349, np.radians(-25)
 S = 0.0375                    # rl.walls.SEAT: a goal's closest to a rung end
-HY = 0.157
+from .walls import HY            # |y| of each hook at the hang: v2's 0.157, the real robot's 0.223
 
 # phase: (hand, rung slot, y band lo, hi, mode, T s, keyframes, hold s[, keep the order])
 def _step(rung, L=(0.10, 0.25), R=(-0.25, -0.05), over=(5.0, 5), last=(5.0, 5), seat=2.0):
@@ -76,7 +77,7 @@ def _f9(gap):
     R to the row's end, L on along the far rung to make room, R across behind it, L to its goal"""
     e = HY + 0.21
     y0 = e + gap
-    yL = y0 + S + 0.03 + 0.31
+    yL = y0 + S + 0.03 + 0.31 + 2 * (HY - 0.157)       # the hooks' own spacing
     return [('L', 'rung_g0', e - 0.10, e - S, 'over', 2.0, 2, 0.4), ('L', 'rung_g0', e - 0.10, e - S, 'seat', 1.5, 2, 0.6),
             ('R', 'rung_g0', e - 0.25, e - S - 0.12, 'over', 2.0, 2, 0.4),
             ('R', 'rung_g0', e - 0.25, e - S - 0.12, 'seat', 1.5, 2, 0.6),
@@ -93,7 +94,7 @@ def _f9s(gap):
     R let go and the loaded L carried on along the far rung by the swing, R across behind it, L on"""
     e = HY + 0.21
     y0 = e + gap
-    yL = y0 + S + 0.03 + 0.31
+    yL = y0 + S + 0.03 + 0.31 + 2 * (HY - 0.157)       # the hooks' own spacing
     return [('L', 'rung_g0', e - 0.077, e - S, 'over', 2.0, 2, 0.4), ('L', 'rung_g0', e - 0.077, e - S, 'seat', 1.5, 2, 0.6),
             ('R', 'rung_g0', e - 0.19, e - 0.15, 'over', 2.0, 2, 0.4), ('R', 'rung_g0', e - 0.19, e - 0.15, 'seat', 1.5, 2, 0.6),
             ('L', 'rung_g1', y0 + S, y0 + 0.45, 'over', 8.0, 8, 0.5), ('L', 'rung_g1', y0 + S, y0 + 0.45, 'seat', 2.0, 2, 0.8),
@@ -111,7 +112,7 @@ def _f9t(gap):
     for 0.5 s at the swing's end, and from there 3 searches of 4 could not seat it"""
     e = HY + 0.21
     y0 = e + gap
-    yL = y0 + S + 0.03 + 0.31
+    yL = y0 + S + 0.03 + 0.31 + 2 * (HY - 0.157)       # the hooks' own spacing
     return [('R', 'rung_g0', e - 0.077, e - S, 'slide', 5.0, 5, 0.5, False),
             ('L', 'rung_g1', y0 + 0.10, y0 + 0.45, 'seat', 10.0, 10, 0.8),
             ('L', 'rung_g1', y0 + 0.18, y0 + 0.37, 'slide', 5.0, 5, 0.5),
@@ -131,6 +132,11 @@ for h in (0.20, 0.25, 0.30):
 for h in (0.20, 0.30, 0.40):                     # down: the hook comes over the lower row from above
     PLANS[f'f4r{round(h * 100)}'] = (4, h, 1, 1, _step('rung_g1'))
 PLANS['f4x2r40'] = (4, 0.40, 1, 2, _step('rung_g1') + _step('rung_g2'))
+# the climbs v2 had from its policies (taught, rl.rsi): searched on a robot with none of its own yet
+for h in (0.20, 0.25, 0.35, 0.40):                # two rows up, one after the other
+    PLANS[f'f3x2r{round(h * 100)}'] = (3, h, 1, 2, _step('rung_g1') + _step('rung_g2'))
+PLANS['f5d30'] = (5, 0.30, 1, 1, _f9(0.10))       # a step 0.10 m on and 0.30 m down: _f9's moves
+PLANS['f5md30'] = (5, 0.30, -1, 1, mirrored(_f9(0.10)))
 for h in (0.30, 0.40):
     PLANS[f'f6r{round(h * 100)}'] = (6, h, 1, 1, _f6())
     PLANS[f'f6mr{round(h * 100)}'] = (6, h, -1, 1, mirrored(_f6()))
@@ -213,7 +219,9 @@ def _init(plan, opts):
     t = task(plan)
     G.update(t=t, m=t.env.model, d=t.env.data, phases=PLANS[plan][4], opts=opts,
              FL=JOINTS.index('finger_L'), FR=JOINTS.index('finger_R'),
-             MOV=[i for i, n in enumerate(JOINTS) if not n.startswith('finger')])
+             # the arms and the waist (v2's 17 drives but the fingers); a robot's legs stay at the
+             # keyframe's STOW (plan D5: the policy learns what they add)
+             MOV=[i for i, n in enumerate(JOINTS[:17]) if not n.startswith('finger')])
 
 
 def _state():

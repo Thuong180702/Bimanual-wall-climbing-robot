@@ -143,7 +143,7 @@ def ref_wall(f, h, side=1, rows=1):
         e = HY + 0.21
         y0, z = (e + 0.10, Z0 - h) if f == 5 else (e + h, Z0)
         yR = y0 + SEAT + 0.03
-        yL = yR + 0.31
+        yL = yR + 0.31 + 2 * (HY - 0.157)   # the hooks' own spacing (v2 + 0.0)
         rr = [_row(-0.90 if f == 5 else -0.52, e, Z0), _row(y0, yL + SEAT + 0.08, z)]
         goals, goal_rungs = [[X, yL, z], [X, yR, z]], [1]
     elif f == 6:

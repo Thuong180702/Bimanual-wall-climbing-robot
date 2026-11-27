@@ -240,6 +240,13 @@ Truyền động 4 khâu / thanh-tay quay mô hình hóa bằng khớp thẳng, 
 - [ ] **Step 4: PASS; ghi số cú leo/starts/states vào commit message.**
 - [ ] **Step 5: commit.**
 
+**Đang làm (2026-11-28):** `rl.plan` cho robot thật: CEM chỉ tìm 15 khớp tay+eo (chân giữ STOW theo D5), `HY` và khoảng cách hai đích (họ 5, họ 9) theo robot (v2 +0.0), chain ghi vào `out/plan_real/` (không đè `out/plan/` của v2). Kế hoạch mới cho các cú v2 từng "taught": `f3x2r20/25/35/40` (hai hàng lên), `f5d30`/`f5md30` (chuỗi `_f9` qua khe 0.10 m xuống 0.30 m). Họ 7 (sang tường bên) chưa có kế hoạch pha — v2 cũng chưa từng tìm ra bằng search. **Chạy thử trên Mac** (`ROBOT=real python -m rl.plan search f3r20 --hill 2 --seed 42 --iters 80 --workers 4`, 4 nhân E): pha 0 (tay trái lên trên hàng 0.20 m) dừng ở objective 0.106 (cần < 0.05) sau ~3 giờ — v2 cũng có seed dừng ở pha này (0.128). Không khả thi trên Mac → chạy trên box GPU (CPU nhiều nhân), mỗi cú vài seed song song:
+  - `f3r20 --hill 2` (seeds 42-49, --iters 150), rồi `f3r25 --init <f3r20 tốt nhất>`, `f3r30 --init f3r25`
+  - `f3x2r20 --init f3r20`, `f3x2r25 --init f3r25`, `f3x2r35`, `f3x2r40 --init f3x2r35`
+  - `f4r20 --hill 2`, `f4r30 --init f4r20`, `f4r40 --init f4r30`, `f4x2r40 --init f4r40`
+  - `f5d30` (+ `fixture`, rồi `mirror` hoặc `f5md30`), `f6r30 --hill 2`, `f6r40 --init f6r30` (+ `mirror`)
+  - mỗi chain tốt nhất → `ROBOT=real python -m rl.plan fixture out/plan_real/<chain>.pkl climb_<tên>` (vào `rl/fixtures/real/`), rồi `ROBOT=real python -m rl.rsi`
+
 ## Phase 7 — Kiểm toàn bộ trước khi chạy
 
 ### Task 7: preflight cho ROBOT=real
