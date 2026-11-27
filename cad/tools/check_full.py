@@ -652,7 +652,20 @@ def check_real():
     spec's ranges, the drawn mass plus the harness allowance, and a stowed hang that holds
     with both hooks loaded and the legs clear of every wall and rung"""
     import mujoco, numpy as np
-    m, v2 = mujoco.MjModel.from_xml_path(REAL), mujoco.MjModel.from_xml_path(os.path.join(ROOT, "urdf", "scene.xml"))
+    # held on the grip pad every lesson puts on the hooks, as urdf/_gen_keyframe.py settles it: on
+    # the bare hook the rung sits 5 mm off and the hang drifts 6 mm in 2 s
+    sys.path.insert(0, ROOT)
+    from rl.lessons import PAD
+    s = open(REAL).read()
+    for a, b in PAD:
+        s = s.replace(a, b)
+    tmp = REAL.replace("scene.xml", "_pad.xml")
+    open(tmp, "w").write(s)
+    try:
+        m = mujoco.MjModel.from_xml_path(tmp)
+    finally:
+        os.remove(tmp)
+    v2 = mujoco.MjModel.from_xml_path(os.path.join(ROOT, "urdf", "scene.xml"))
     mass = float(m.body_subtreemass[m.body("base_link").id])
     assert 100.0 <= mass <= 103.5, mass
     acts = [m.actuator(i).name for i in range(m.nu)]

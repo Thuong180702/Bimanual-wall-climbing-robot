@@ -34,7 +34,7 @@ def leg(pitch=0.0, knee=0.0, ap=0.0, ar=0.0):
     add(kst, STEEL, th)
     cf = th * T.about_y(knee, T.ZKN) * bd.Pos(0, 0, T.ZKN)     # calf frame -> leg frame
     add(T.knee_lever(), AL, th * T.about_y(knee, T.ZKN))
-    for a in K.actuators(vendor=True).values():
+    for a in K.actuators().values():                 # envelopes, as every other actuator (the vendor STEP keeps its own paint)
         add(a, ACT, cf)
     cr = K.ankle_cranks(ap, ar)
     add(K.calf(), AL, cf)

@@ -20,7 +20,7 @@ arm raised to hang it points away from the wall), the upper arm on that face beh
 2. upper arm (7075): a hub through the bracket's bore onto the abduction output (3 x M5 on
    40), a back plate 2 mm behind the bracket's flange, two side gussets and a cap on the
    rotation A13720's rear face (20 x M4 on 155); the rotation actuator stands under the
-   abduction axis, its output facing down at ROT_Z (200 mm under the abduction axis, v2's
+   abduction axis, its output facing down at ROT_Z (186 mm under the abduction axis; v2's 200,
    ARM_OFF rot), its 29 mm hollow centre and the cap's centre hole for the arm's harness.
 3. humerus (7075): under the rotation output (3 x M5 on 40), an L (the user's call): a top plate
    and an outboard plate on the elbow actuator's rear face, a gusset behind. The elbow is driven
@@ -32,9 +32,9 @@ arm raised to hang it points away from the wall), the upper arm on that face beh
    front ring at its output (10 x M4 on 116.5): the hub on the elbow output (6 of its 12 x M5
    on 100), a back plate over the roll actuator, two side arms either side
    of its body (x +-64..72) and a ring flange under it with the bore the wrist's hub passes
-   through. The roll output faces down 156 mm under the elbow axis (v2 130: the elbow's
-   radius 85 + 3 air + 8 cap room + the 60 mm body).
-5. wrist (gimbal: flexion y and deviation x crossing at the wrist centre W, 110 mm under the
+   through. The roll output faces down 154 mm under the elbow axis (v2 130: the elbow's
+   X15's radius 83 + 3 air + the 6 mm deck + 2 + the 60 mm body).
+5. wrist (gimbal: flexion y and deviation x crossing at the wrist centre W, 85 mm under the
    roll output). Two CubeMars AKE90-8, each held by its 82 mm front ring (8 x M4 on 73.5),
    its output (6 x M5 on 40) reached through a 56 mm bore, as at the shoulder and elbow.
    The deviation actuator's body sits CENTRED on W, in the room under the forearm, its
@@ -107,7 +107,9 @@ def shoulder_bracket():
     return part
 
 
-ROT_Z = ZS - 200.0                        # rotation output face (down); the actuator's rear face at ROT_Z + 84.5
+ROT_Z = ZS - 186.0                        # rotation output face (down); the actuator's rear face at ROT_Z + 84.5
+                                          # (was 200, v2's: the cap had 20 mm under the abduction barrel; now 6, over
+                                          # the M4 heads -- the user's call 2026-11-27, the arm 25 % longer than a person's)
 CAP0, CAP_T = ROT_Z + 84.5, 10.0          # cap on the rear face: z 320.5 .. 330.5 (the abduction barrel 20 mm over it)
 BP0, BP_T = XO - FT - 2.0, 12.0           # back plate x -22 .. -10, 2 mm behind the bracket's flange
 G0, G_T = 56.0, 8.0                       # side gussets at y = ABD_Y +- 56..64
@@ -120,8 +122,10 @@ def rotation_actuator():
 def upper_arm():
     hub = _xcyl(34.0, BP0 - 1, XO)                                        # on the output only (pilot 70), inside the bracket's 76 bore
     # round the abduction output r 40 (was 50; FEA 2026-11-26: the rim over the axis saw < 10 MPa): 15 mm
-    # of plate outside the 3 x M5 counterbores
-    back = _yz(hull(C(ABD_Y, ZS, 40), R(ABD_Y - 80, ABD_Y + 80, CAP0, CAP0 + 30)), BP0, BP_T)
+    # of plate outside the 3 x M5 counterbores; r 20 top corners so the plate clears the bracket's hub at
+    # abduction -12 now the cap sits 14 mm higher (the shortened arm, 2026-11-27)
+    back = _yz(hull(C(ABD_Y, ZS, 40), C(ABD_Y - 60, CAP0 + 20, 20), C(ABD_Y + 60, CAP0 + 20, 20),
+                    R(ABD_Y - 80, ABD_Y + 80, CAP0, CAP0 + 10)), BP0, BP_T)
     cap = bd.Pos(0, ABD_Y, CAP0 + CAP_T / 2) * bd.Cylinder(85, CAP_T)
     # gussets: back plate -> cap, kept outside r 88 round the abduction axis where they pass under its barrel
     gus = bd.Polygon((BP0 - BP_T + 3, CAP0 + 3), (40, CAP0 + 3), (40, CAP0 + CAP_T + 4), (BP0, ZS - 86),
@@ -186,8 +190,9 @@ def humerus():
     ot = 12.0
     # the front edge reaches x 75 outboard of the forearm (y > 262; inboard it stays at 55, the forearm's
     # side arms pass there at full flexion): FEA put the 450 N.m's peak on that front corner
-    top = bd.Pos(0, 0, TP0) * bd.extrude(hull(C(0, ABD_Y, 46), R(-94, 55, EY - YP_T, yo + ot)) + R(50, 75, 262, yo + ot), amount=TP_T)
-    side = hull(C(0, ELB_Z, 88), R(-94, 75, TP0 + 3, TP0 + TP_T))                # r 88: 6.75 mm outside the M5 holes
+    # (no coincident faces between the plates: OCC's union dropped up to 18 cm3 of their overlap)
+    top = bd.Pos(0, 0, TP0) * bd.extrude(hull(C(0, ABD_Y, 46), R(-94, 55, EY - YP_T, yo + ot - 0.5)) + R(50, 75, 262, yo + ot - 0.5), amount=TP_T)
+    side = hull(C(0, ELB_Z, 88), R(-94, 75, TP0 + 3, TP0 + TP_T - 0.5))          # r 88: 6.75 mm outside the M5 holes
     outb = _xz(side, yo, ot)
     gus = _yz(bd.Polygon((EY + 5, TP0 + 3), (yo + 3, ELB_Z + 10), (yo + 3, TP0 + 3), align=None), -86, 8)   # CCW: extrudes x -94..-86
     # a lip outside the plate along its top (FEA: the 450 N.m bent the top/outboard corner, 293 MPa): the corner
@@ -211,7 +216,7 @@ def humerus():
     return part
 
 
-FR_Z = ELB_Z - 156.0                      # forearm roll output face (down); body z FR_Z .. FR_Z + 60
+FR_Z = ELB_Z - 154.0                      # forearm roll output face (down); body z FR_Z .. FR_Z + 60 (the deck 3 mm off the X15's r 83)
 FL_T = 8.0                                # cradle plates
 BK1 = EY - YP_T - 2.0                     # back plate y 203 .. 215, 2 mm inboard of the humerus' inboard plate
 ARM_X, ARM_Y = (64.0, 69.0), (BK1 - 12.0, ABD_Y + 30.0)   # side arms: x +-64..69, y 203 .. 255 (at 72 the front one met the humerus at full flexion)
@@ -230,7 +235,7 @@ def forearm():
     ring = bd.Pos(0, 0, FR_Z - FL_T) * bd.extrude(hull(C(0, ABD_Y, 66), R(-ARM_X[1], ARM_X[1], ARM_Y[0], ARM_Y[1])), amount=FL_T)
     # a top plate over the body ties the arms along their length (FEA: on the back plate alone 314 MPa);
     # its top 88 mm under the elbow axis, clear of the elbow and the humerus at every flexion
-    deck = bd.Pos(0, 0, top) * bd.extrude(R(-ARM_X[1], ARM_X[1], ARM_Y[0], ARM_Y[1]), amount=ELB_Z - 88.0 - top)
+    deck = bd.Pos(0, 0, top) * bd.extrude(R(-ARM_X[1], ARM_X[1], ARM_Y[0], ARM_Y[1]), amount=ELB_Z - 86.0 - top)
     back, ring, deck = (bd.fillet(p.edges(), 2.0) for p in (back, ring, deck))
     arms = [bd.fillet(a.edges(), 2.0) for a in arms]
     part = hub + back + arms[0] + arms[1] + ring + deck
@@ -256,7 +261,8 @@ def about_elbow(q):
     return bd.Pos(0, 0, ELB_Z) * bd.Rot(0, q, 0) * bd.Pos(0, 0, -ELB_Z)
 
 
-WZ = FR_Z - 110.0                         # wrist centre W = (0, ABD_Y, WZ)
+WZ = FR_Z - 85.0                          # wrist centre W = (0, ABD_Y, WZ); was 110: the deviation body, flexed 25 deg,
+                                          # tops out at W + 60.2 -- 6.8 mm under the wrist link's top plate (FR_Z - 18)
 WT = 8.0                                  # wrist plates
 DV_O = 27.25                              # deviation AKE90 output face (faces +x): its body CENTRED on W, x -27.25 .. 27.25,
 DV_R = 53.75                              # in the room under the forearm (the user's call, 2026-11-26: nothing sticks out forward)

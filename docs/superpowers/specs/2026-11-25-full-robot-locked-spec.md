@@ -127,7 +127,7 @@ its no-load speed is ~8.3 rad/s (29.9 V/krpm, ratio 20.25; 7.3 on an empty 42 V 
 the climbs need. Its driver takes 20-80 V (user, from MyActuator, 2026-11-27), so it runs on the one
 48 V bus with everything else. Coaxial, hung
 by its rear face from the humerus L (12 mm plate with a bore for the boss, an outer lip along the top,
-the front reaching x 75 outboard of the forearm: 1.03 kg, FEA 226 MPa at 450 N.m), its axis 97 mm
+the front reaching x 75 outboard of the forearm: 1.08 kg, FEA 224 MPa at 450 N.m), its axis 97 mm
 under the rotation output; the forearm's hub is a ring on its output (6 of the 12 x M5).
 
 ### 3.1 Hip packaging change (user ruling 2026-11-25, after the B layout sweep)
@@ -201,6 +201,17 @@ bridges in front of the roll actuators and is cut open behind them.
   kept: their idle material is bolted clamp round the actuator outputs or they carry 40-115 MPa
   through (the thigh also deflects 10.4 mm at the knee at peak load). With the 20 Ah pack and the
   X15 elbow: robot drawn 98.3 kg, ~101.8 kg with harness, fasteners and bearings.
+  Arm shortened (user ruling 2026-11-27, "keep this length"): shoulder to hook tip 770 -> 729 mm by
+  closing the gaps between the drives (rotation output 200 -> 186 mm under the shoulder axis, forearm
+  roll 156 -> 154 under the elbow, wrist centre 110 -> 85 under the roll output); upper arm 283 mm,
+  forearm 239, hand 207 (+18 % on a 1.40 m person, was +25 %). The upper arm's back plate got r 20
+  top corners to clear the bracket at abduction -12: 1.08 kg, 177 MPa. The humerus is really 1.08 kg
+  (an OCC union on coincident faces had dropped 18 cm3; faces now inset 0.5 mm). Forearm 0.98, wrist
+  link 0.43. Every joint range clears; arms raised overhead and crossed inward still touch the lidar
+  guard and chest (as before the change), left to the controller's self-collision limits. urdf/real
+  regenerated from it (102.59 kg): climbing-envelope margins measured on that model (check_full.py
+  real_arms) elbow 1.28x (was 1.21 on the 770 mm arm), shoulder flexion 1.21 (1.19), abduction 1.31
+  (1.27), rotation 1.41, forearm roll 1.74, wrist 1.17-1.19 (unchanged: hand and hook), finger 1.44.
 - **ENCOS**: hollow-shaft bore (only the P2-24's 7 mm is published), maximum bus voltage,
   mounting drawings (the datasheet's dimension pages are images) -- ask ENCOS.
 - **AKE90-8**: torque-speed curve (assumed flat to 60 % of no-load), driver choice.

@@ -311,8 +311,9 @@ ROUTE_STEP = 0.04        # m between the points each rung is sampled at for `rou
 HOP = 1.20               # m: the longest move ACROSS between two rungs a route may take
                          # -- family 9's widest gap (1.10), swung; family 5's break (1.80
                          # and up) is not one, so its route goes round, over the top --
-HOP_UP = {'v2': 0.65, 'real': 0.94}[ROBOT]   # ...and up or down: the static reach + 0.09 (urdf/_reach.py: v2
-                         # 0.56 m up; the real robot 0.85, its shoulders 225 mm out, legs stowed), which
+HOP_UP = {'v2': 0.65, 'real': 0.90}[ROBOT]   # ...and up or down: the static reach + 0.09 (urdf/_reach.py: v2
+                         # 0.56 m up; the real robot 0.81 with the 729 mm arm, its shoulders 225 mm out,
+                         # legs stowed), which
                          # a swing does not stretch. A move fits when (across / HOP)^2 +
                          # (up / HOP_UP)^2 <= 1. With 1.2 m every way, a route took off from
                          # lesson 5's break 1.1 m ahead and 0.45 up, and a hook lifted
@@ -1157,11 +1158,15 @@ class ClimbTask:
         self.ctrl = self.env.data.ctrl.copy()
         # secure: the keyframe leaves the fingers open, close them like the
         # classical controller's secure() before handing the robot to the policy
+        # from the keyframe's own setpoint: v2's is open (0), the real robot's already shut at -25 deg,
+        # and a ramp from 0 opened its fingers first -- the hang still bouncing (1 rad/s at the fingers,
+        # 8.1 m/s2 at the IMU) when the attitude filter took its first reading, 5.8 / 8.3 deg off
         fi = [JOINTS.index('finger_L'), JOINTS.index('finger_R')]
+        c0 = self.ctrl[fi].copy()
         n = int(0.4 / self.dt)
         for i in range(n):
-            for j in fi:
-                self.ctrl[j] = GRIP_SET * (i + 1) / n
+            for j, c in zip(fi, c0):
+                self.ctrl[j] = c + (GRIP_SET - c) * (i + 1) / n
             self.env.step(self.ctrl)
         # this episode's map noise, sensor offsets and SLAM error, and the map: what
         # the lidars see from the hang (the robot has hung there a while)
@@ -1839,7 +1844,9 @@ def main():
             wander.append(abs(stale()))
         a0 = t.anchor                  # the hand held to: the pull may hand the anchor over
         p0 = t._throat_true(a0).copy()
-        for _ in range(150):
+        # the real robot's 729 mm arm (2026-11-27) creeps 15 mm in 150 steps, under the 20 mm the corner's
+        # stale bound needs to mean anything; 250 steps creep it 25 (the corner's anchor stays 3 mm stale)
+        for _ in range({'v2': 150, 'real': 250}[ROBOT]):
             t.env.data.xfrc_applied[t.env.base, :3] = 0.23 * t.weight * ax
             t.step(z)
         t.env.data.xfrc_applied[t.env.base, :3] = 0.0

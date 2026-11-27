@@ -42,9 +42,10 @@ WALL_SIDE = '    <geom name="wall_side"  type="box" material="wall" pos="0.125 -
 # rung. With no wall there it swings +-0.13 m. Pitched about the rung by -6.4 deg the
 # keyframe's centre of mass is under it, and the arms then sag; -7.5 deg is the stillest
 # free hang measured (26 mm of sway over 3 s, against 44 mm at -6.4 and 260 unpitched).
-# The real robot (urdf/real) hangs its centre of mass 10.6 deg behind the rung; pitched that far
-# it sways 1.9 mm in 3 s (21.9 at -10, 17.5 at -11, 118.7 at v2's -7.5).
-FREE_PITCH = np.radians({'v2': -7.5, 'real': -10.6}[ROBOT])
+# The real robot (urdf/real, the 729 mm arm of 2026-11-27) hangs its centre of mass 11.1 deg behind
+# the rung; pitched that far it sways 1.4 mm in 3 s (6.5 at -10.9, 5.0 at -11.2, 17.8 at the 770 mm
+# arm's -10.6).
+FREE_PITCH = np.radians({'v2': -7.5, 'real': -11.1}[ROBOT])
 START_RUNG = np.array([0.44, 0.0, 1.00])     # the start rung's axis passes through here, along y
 
 
