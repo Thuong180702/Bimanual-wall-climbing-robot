@@ -40,10 +40,11 @@ Every climb is checked as the fixture is built:
 """
 import hashlib, json, os
 import numpy as np
+from . import FIXTURES
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-FILE = os.path.join(HERE, 'fixtures', 'rsi.npz')
-HISTORY = os.path.join(HERE, 'fixtures', 'rsi_history.json')
+FILE = os.path.join(FIXTURES, 'rsi.npz')
+HISTORY = os.path.join(FIXTURES, 'rsi_history.json')
 
 # (family, height, side, rows, file in rl/fixtures). height: the value of the family's TOP
 # parameter the climb is on; side 1 the wall as rl.walls draws it, -1 mirrored, 0 either (a
@@ -498,7 +499,7 @@ def build():
     rows, climbs, j0, dart = [], [], 0, []
     rng = np.random.default_rng(0)
     for f, h, side, nrows, name in REFS:
-        path = os.path.join(HERE, 'fixtures', name + '.npz')
+        path = os.path.join(FIXTURES, name + '.npz')
         z = np.load(path)
         found = 'ctrl0' in z.files
         if found:
@@ -571,7 +572,7 @@ def check(z):
         j = np.nonzero(z['climb'] == c)[0]
         name = next(nm for f, h, sd, r, nm in REFS if (f, round(h, 3), sd, r) == (
             int(z['climb_family'][c]), round(float(z['climb_height'][c]), 3), int(z['climb_side'][c]), int(z['climb_rows'][c])))
-        st, w = tracked(climb_wall(z, c), os.path.join(HERE, 'fixtures', name + '.npz'), 0.0, np.random.default_rng(0))
+        st, w = tracked(climb_wall(z, c), os.path.join(FIXTURES, name + '.npz'), 0.0, np.random.default_rng(0))
         assert w and np.allclose([s['qpos'] for s in st[:len(j)]], z['qpos'][j], atol=1e-9) and \
             np.allclose([s['action'] for s in st[:len(j)]], z['action'][j], atol=1e-9), "tracked(0) is not the climb"
     # the frontier logic on a toy book: every start passed but one, which holds the window
@@ -605,7 +606,7 @@ def ledger(families=range(1, 8)):
     motion must earn a positive return; printed: the share of it the largest charge takes"""
     share = []
     for f, h, side, nrows, name in REFS:
-        path = os.path.join(HERE, 'fixtures', name + '.npz')
+        path = os.path.join(FIXTURES, name + '.npz')
         if f not in families or 'ctrl0' not in np.load(path).files:
             continue
         b = {}

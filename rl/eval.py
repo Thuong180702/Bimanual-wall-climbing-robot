@@ -44,7 +44,7 @@ from .lessons import LESSONS, lesson_key
 WALL_SEED = 2 ** 40      # + family: past every seed + timesteps a training run draws walls from
 # N.m, each drive's continuous rating, from its datasheet via the robot's actuator table
 # (urdf/_actuators.json: CubeMars AK80-64 / AK60-39 / AK45-36 on v2; urdf/real/: ENCOS and the rest)
-from . import MODEL as _MODEL
+from . import FIXTURES, MODEL as _MODEL
 RATED = {k: v['rated_Nm'] for k, v in json.load(open(os.path.join(_MODEL, '_actuators.json')))['actuators'].items()}
 # --cond: what each condition scales. noise: every sensor, SLAM and map sigma (climb_task's
 # module constants, so for the whole process); the rest the episode's own model
@@ -326,7 +326,7 @@ def open_loop(run_dir, ck, families, episodes, robot, device, jsonl, cond=None):
     for f, h, side, rows, name in rsi.REFS:
         if f not in families:
             continue
-        z = np.load(os.path.join(rsi.HERE, 'fixtures', name + '.npz'))
+        z = np.load(os.path.join(FIXTURES, name + '.npz'))
         found = 'ctrl0' in z.files
         lay = dict(rsi.ref_wall(f, h, side or 1, rows), timeout=90.0)   # as rsi.replay: room to finish
         path, spec = c_scene(lay, robot)

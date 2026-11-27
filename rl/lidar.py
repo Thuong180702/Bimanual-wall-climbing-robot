@@ -1,4 +1,5 @@
-"""The four Livox Mid-360 on the torso, as the wall map sees through them.
+"""The lidars on the torso, as the wall map sees through them: v2's four Livox Mid-360, the
+real robot's three RoboSense Airy (AIRY_*: a hemisphere, no blind cone, 0.1-30 m).
 
 The map the policy reads (`climb_task.noisy_map`) holds a rung only once a lidar has
 seen it, and only as far along as it has been seen: a lidar cannot tell a rung's end
@@ -34,6 +35,8 @@ blocked by it.
 
 Arithmetic only, `xp` = numpy or jax.numpy, so `rl.climb_task` and `rl.mjx_task`
 run the same lines.
+
+    python -m rl.lidar        # every lesson's start against MuJoCo's own rays (v2: 96.3 %)
 """
 import numpy as np, mujoco
 
@@ -43,6 +46,9 @@ RANGE = (0.10, 40.0)     # m
 SCAN_HZ = 10             # frames per second
 K = 32                   # cells per rung: 1.1 cm on the shortest (0.35 m), 15 on the
                          # longest (4.8 m, family 5) -- a seen end is off by half one
+# the real robot's three RoboSense Airy (cad/tools/lidar_airy_study.py): hemispherical, everything
+# within 90 deg of its axis (no blind cone), 0.1-30 m at 10 % reflectivity, 10 Hz
+AIRY_FOV_COS, AIRY_RANGE = (0.0, 1.0), (0.10, 30.0)
 BIG = 1e9
 _EPS = 1e-12
 
@@ -51,11 +57,12 @@ class Rig:
     """what the model says about the lidars and what blocks them, as arrays"""
 
     def __init__(self, m):
-        # NAMES on v2; any robot's own lidar_* sites otherwise (the real robot's three Airy).
-        # ponytail: FOV_COS and RANGE stay the Mid-360's until the Airy's go in (plan Task 5b)
+        # NAMES on v2, four Mid-360; any robot's own lidar_* sites otherwise, Airy (the real robot's)
         names = [m.site(i).name for i in range(m.nsite) if m.site(i).name.startswith('lidar_')]
         assert set(names) == set(NAMES) or not set(names) & set(NAMES), names
-        self.lidar = np.array([m.site(n).id for n in (NAMES if set(names) == set(NAMES) else names)])
+        mid = set(names) == set(NAMES)
+        self.lidar = np.array([m.site(n).id for n in (NAMES if mid else names)])
+        self.fov, self.range = (FOV_COS, RANGE) if mid else (AIRY_FOV_COS, AIRY_RANGE)
         occ = [i for i in range(m.nsite) if m.site(i).name.startswith('occ_')]
         typ = m.site_type[occ]
         known = {int(mujoco.mjtGeom.mjGEOM_CAPSULE), int(mujoco.mjtGeom.mjGEOM_CYLINDER),
@@ -143,7 +150,7 @@ def visible(xp, rig, site_xpos, site_xmat, c, a, h, r, valid):
     L = xp.sqrt((D * D).sum(-1))
     U = D / L[..., None]
     cos = (U * A[:, None, None]).sum(-1)
-    see = (cos >= FOV_COS[0]) & (cos <= FOV_COS[1]) & (L >= RANGE[0]) & (L <= RANGE[1])
+    see = (cos >= rig.fov[0]) & (cos <= rig.fov[1]) & (L >= rig.range[0]) & (L <= rig.range[1])
     reach = L - r[None, :, None]                   # where the ray meets the rung itself
     o, u = O[:, None, None, None], U[..., None, :]                   # (4,1,1,1,3), (4,N,K,1,3)
     blocked = xp.zeros(L.shape, bool)
@@ -177,3 +184,63 @@ def extent(xp, seen, h):
     last = k - 1 - xp.argmax(seen[..., ::-1], -1)
     any_ = seen.any(-1)
     return (xp.where(any_, -h + first * cell, 0.0), xp.where(any_, -h + (last + 1) * cell, 0.0))
+
+
+def _self_test():
+    """`visible` against MuJoCo's own rays on the full robot, at every lesson's start: a cell is
+    seen when a lidar's field of view and range hold it and the first thing a ray from that
+    lidar meets is its rung (or nothing before it). The lidars' own housings are left out of
+    the rays (the window is not in the way), as `visible` starts its rays inside them."""
+    from .lessons import LESSONS, xml_path
+    from .climb_task import ClimbTask
+    agree = total = 0
+    for k in sorted(LESSONS):
+        t = ClimbTask(k, visual=False, noise=False)
+        t.reset()
+        m, d, rig = t.env.model, t.env.data, t.rig
+        c, a, h, r, ok = t._rungs
+        mine = visible(np, rig, d.site_xpos, d.site_xmat, c, a, h, r, ok)
+        X = d.site_xmat.reshape(-1, 3, 3)
+        P = cells(np, c, a, h)
+        own = set()          # the geoms each lidar sits in
+        for i in rig.lidar:
+            for g in range(m.ngeom):
+                if m.geom_bodyid[g] == m.site_bodyid[i] and m.geom_type[g] == mujoco.mjtGeom.mjGEOM_CYLINDER:
+                    R = d.geom_xmat[g].reshape(3, 3)
+                    w = R.T @ (d.site_xpos[i] - d.geom_xpos[g])
+                    if abs(w[2]) <= m.geom_size[g][1] and np.hypot(w[0], w[1]) <= m.geom_size[g][0]:
+                        own.add(g)
+        grp = m.geom_group.copy()
+        m.geom_group[list(own)] = 5
+        walls = {g for g in range(m.ngeom) if (m.geom(g).name or '').startswith('wall_')}
+        m.geom_group[list(walls)] = 5          # the rungs stand in front of their walls (module doc)
+        m.geom_group[[g for g in range(m.ngeom) if m.geom_bodyid[g]        # the robot's collision
+                      and not (m.geom_contype[g] or m.geom_conaffinity[g])]] = 5   # geoms, not its visuals
+        names = list(t.segs)
+        gid = np.zeros(1, np.int32)
+        truth = np.zeros(mine.shape, bool)
+        for n, nm in enumerate(names):
+            target = m.geom(nm).id
+            for j in range(K):
+                for i in rig.lidar:
+                    v = P[n, j] - d.site_xpos[i]
+                    L = np.linalg.norm(v)
+                    cs = v @ X[i][:, 2] / L
+                    if not (rig.fov[0] <= cs <= rig.fov[1] and rig.range[0] <= L <= rig.range[1]):
+                        continue
+                    hit = mujoco.mj_ray(m, d, d.site_xpos[i], v / L, np.array([1, 1, 1, 1, 1, 0], np.uint8),
+                                        1, -1, gid)
+                    if gid[0] == target or hit < 0 or hit >= L - r[n] - 1e-3:
+                        truth[n, j] = True
+                        break
+        m.geom_group[:] = grp
+        agree += int((mine == truth).sum())
+        total += mine.size
+        print(f"lidar: lesson {k}: {int(mine.sum())} of {mine.size} cells seen, {int(truth.sum())} by MuJoCo's rays, "
+              f"{int((mine != truth).sum())} differ")
+    print(f"lidar test: {agree} of {total} cells as MuJoCo's rays see them ({100.0 * agree / total:.1f} %)")
+    assert agree >= 0.95 * total
+
+
+if __name__ == '__main__':
+    _self_test()

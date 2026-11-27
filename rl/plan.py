@@ -42,6 +42,7 @@ Where each fixture in rl/fixtures came from (seeds, warm starts) is listed in PR
 """
 import argparse, os, pickle, sys, time
 import numpy as np, mujoco
+from . import FIXTURES
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(os.path.dirname(HERE), 'out', 'plan')
@@ -404,7 +405,7 @@ def search(plan, seed, iters, workers, opts):
 def fixture(chain_path, name):
     chain = pickle.load(open(chain_path, 'rb'))
     ctrl = np.concatenate([np.asarray(p['ctrl_log']) for p in chain['phases']])
-    out = os.path.join(HERE, 'fixtures', name + '.npz')
+    out = os.path.join(FIXTURES, name + '.npz')
     np.savez_compressed(out, ctrl0=np.asarray(chain['ctrl0']), ctrl=ctrl, plan=chain['plan'],
                         hill=max(p['hill'] for p in chain['phases']))
     print(f"{chain_path}: {len(chain['phases'])} phases, {len(ctrl)} steps ({len(ctrl) * 0.04:.1f} s) -> {out}")
@@ -424,8 +425,8 @@ def mirror_joints(rows):
 
 
 def mirror(src, dst):
-    z = np.load(os.path.join(HERE, 'fixtures', src + '.npz'))
-    np.savez_compressed(os.path.join(HERE, 'fixtures', dst + '.npz'), ctrl0=mirror_joints(z['ctrl0']),
+    z = np.load(os.path.join(FIXTURES, src + '.npz'))
+    np.savez_compressed(os.path.join(FIXTURES, dst + '.npz'), ctrl0=mirror_joints(z['ctrl0']),
                         ctrl=mirror_joints(z['ctrl']), plan=str(z['plan']) + ' mirrored', hill=z['hill'])
 
 
@@ -475,7 +476,7 @@ def record(run, f, h, side, name, rows=1, tries=32, seed=0, hide_below=False):
     if won:
         mine = {i: v for i, v in won.items() if det[i]} or won
         i = min(mine, key=mine.get)
-        out = os.path.join(HERE, 'fixtures', name + '.npz')
+        out = os.path.join(FIXTURES, name + '.npz')
         np.savez_compressed(out, won=won[i], run=run, **{k: np.stack(v)[:won[i], i] for k, v in rec.items()})
         print(f"record: -> {out}, {won[i]} steps ({won[i] * 0.04:.1f} s)")
 

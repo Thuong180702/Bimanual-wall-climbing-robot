@@ -37,6 +37,7 @@ Y0, Y1 = -0.90, 1.50             # a full row, as the benchmark draws it
 MIN_W = 0.25                     # m two goals on one rung keep apart (hooks 65 mm, MIN_SEP 0.12)
 SEAT = SEAT_IN + 0.005           # a goal's closest to a rung end
 TIMEOUT = 60.0
+PARK_FLOOR = 50.0                # m: Checker's stand-in for no wall at all (rl.mjx_scene.PARK)
 CLEAR = 0.02                     # m every rung but the start one keeps from the robot at the start
 OUT = 0.20                       # m each row above stands further from the wall (family 3), each
                                  # row below nearer it (family 4), than the row it is climbed from
@@ -59,7 +60,9 @@ FAMILIES = {
         ('gap', 0.05, 0.10, 0.30, 0.05)),                          #   <= 0.40 down, <= 0.20 on
     6: (('rise', 0.30, 0.30, 0.50, 0.05), ('scatter', 0.0, 0.02, 0.08, 0.02)),   # lesson 6: 0.46
     7: (('side', 0.60, 0.60, 1.10, 0.05),),                        # lesson 7: 1.00
-    8: (('behind', 0.35, 0.35, 0.70, 0.05),),                      # lesson 8: 0.63
+    # lesson 8: 0.63. The real robot's stowed feet (hip pitch +30, rl.lessons) reach back: at 0.40
+    # the back rung and wall are inside rl.walls.CLEAR of them on every wall, at 0.42 on none
+    8: (('behind', *{'v2': (0.35, 0.35), 'real': (0.45, 0.45)}[ROBOT], 0.70, 0.05),),
     # the swing gap runs from the 0.58 m a still hang crosses to lesson 9's 0.90: the one
     # motion found across 0.90 needed all the reach there is (the catch 1.10 m from the
     # other hook) and no search from further back reached past 1.07 m
@@ -161,7 +164,7 @@ def _goals_from(y_lo, rng, z=Z0, x=X):
     """both goals on a rung that starts at y_lo: R just past the start, L ~0.3 m on
     -> (goals [L, R], where the rung ends)"""
     yR = y_lo + SEAT + rng.uniform(0.005, 0.06)
-    yL = yR + rng.uniform(0.28, 0.34)
+    yL = yR + rng.uniform(0.28, 0.34) + 2 * (HY - 0.157)   # v2's hooks 0.314 apart; another robot's own
     return [np.array([x, yL, z]), np.array([x, yR, z])], yL + SEAT + rng.uniform(0.02, 0.15)
 
 
@@ -214,7 +217,7 @@ def sample(family, level, rng, exact=None):
             y0 = y + (p['gap'] if 'gap' in exact else rng.uniform(0.05, p['gap']))
             z -= p['drop'] if 'drop' in exact else rng.uniform(0.25, p['drop'])
             if i < p['steps'] - 1:
-                y = y0 + rng.uniform(0.40, 0.60)   # room for both hooks on every step
+                y = y0 + rng.uniform(0.40, 0.60) + 2 * (HY - 0.157)   # room for both hooks on every step
                 rungs.append(_row(y0, y, z))
         goals, end = _goals_from(y0, rng, z=z)
         rungs.append(_row(y0, end, z))
@@ -289,6 +292,23 @@ class Checker:
             pairs.setdefault(b, []).append(a)
         self.pairs = pairs
         self.n_rung = N_RUNG
+        # the legs, which nothing collides (plan D2): rl.legs' rule, CLEAR out, off the full robot
+        from . import SCENE
+        from .legs import LegRig
+        self.legs = LegRig(self.m, mujoco.MjModel.from_xml_path(SCENE))
+
+    def _legs_clear(self, rungs, walls):
+        """the legs at least CLEAR from these rungs ((name, c, a, h, r), ...) and walls ((name,
+        point, normal), ...) at the hang self.d holds"""
+        if not len(self.legs):
+            return True
+        from .legs import leg_touch
+        c, a = (np.array([x[i] for x in rungs], float).reshape(-1, 3) for i in (1, 2))
+        h, r = (np.array([x[i] for x in rungs], float) for i in (3, 4))
+        wp = np.array([w[1] for w in walls] + [[0.0, 0.0, -PARK_FLOOR]])
+        wn = np.array([w[2] for w in walls] + [[0.0, 0.0, 1.0]])      # a floor far below: never empty
+        return not leg_touch(np, self.legs, self.d.xpos, self.d.xmat.reshape(-1, 3, 3), c, a, h,
+                             r + CLEAR, np.ones(len(rungs), bool), wp + CLEAR * wn, wn)
 
     def hang(self, k):
         """lesson k's secured hang on the simplified robot, and its hooks' midpoint"""
@@ -330,9 +350,12 @@ class Checker:
         mujoco.mj_kinematics(m, self.d)
         if not clear(self.rungs[1:len(rungs)] + ([self.wall] if len(lay['walls']) > 1 else [])):
             return False
+        if not self._legs_clear(rungs, lay['walls']):
+            return False
         self.d.qpos[:3] += np.mean(lay['goals'], axis=0) - mid0
         mujoco.mj_kinematics(m, self.d)
-        return clear([g for i, g in enumerate(self.rungs[:len(rungs)]) if i not in lay['goal_rungs']])
+        return (clear([g for i, g in enumerate(self.rungs[:len(rungs)]) if i not in lay['goal_rungs']])
+                and self._legs_clear([x for i, x in enumerate(rungs) if i not in lay['goal_rungs']], []))
 
 
 def draw(checker, weights, levels, rng, n, probe_p=PROBE_P):

@@ -100,7 +100,7 @@ also lives. `rl.mjx_check` does that.
 import hashlib, os
 import numpy as np, mujoco
 from . import SCENE
-from .legs import wall_faces
+from .legs import LEG, wall_faces
 from .lessons import LESSONS, OUT, PAD, canon_axis, hang_qpos, lesson_tag, xml_path
 
 N_RUNG = max(len(v['rungs']) for v in LESSONS.values())     # 4: lesson 5's staircase
@@ -163,6 +163,18 @@ RUNG = [f'{b}:rod{i}' for b in ('base_link', 'torso_upper') for i in range(4)] +
 # rarely a motor on the other's bracket).
 DISTAL = ('forearm_rot', 'wrist', 'wrist_dev')
 SELF = [(f'hook_L:{a}', f'hook_R:{b}') for a in ('shank', 'lip') for b in ('shank', 'lip')]
+# the legs against each other (the real robot's): nothing else meets them here (plan D2: the wall
+# and rungs only through rl.legs). The full robot's legs touch each other in 31 % of random-action
+# steps -- feet, thighs, a calf and the other foot (never a thigh and the other calf) -- and without
+# these they would pass through. A box round each link's main hull (box-box is a full SAT in MJX,
+# exact), these links against the other leg's. At the same 1200 random-action states of lessons
+# 1, 2 and 7 the boxes touch wherever the full robot's legs do, and in 9 % more (a box stands
+# proud of its hull: the legs are kept apart early, never let through)
+LEG_LINKS = ('thigh', 'calf', 'foot')
+LEG_MIN = 0.15           # m: a leg geom's bounding radius under which it gets no box (`_leg_boxes`): a
+                         # link's main hull only. With the push rods too (0.05) the thigh's two met
+                         # 14 mm apart at the hang and 146 states were over, not 108
+LEG_SELF = [('thigh', 'thigh'), ('calf', 'calf'), ('foot', 'foot'), ('calf', 'foot'), ('foot', 'calf')]
 # sensors the RL task never reads, and jointlimitfrc, which MJX does not have
 DROP_SENSORS = ('lim_', 'imu_quat', 'imu_vel', 'imu_angvel', 'imu_angacc',
                 'imu_linacc', 'torso_pos', 'com_')
@@ -210,6 +222,8 @@ def _boxes(m):
                         if tag == 'web' and 'web' not in m.mesh(m.geom_dataid[g]).name:
                             continue
                         vs.append(_verts(m, g))
+                    if not vs:                # no such plates on this robot (the real one's wrist)
+                        continue
                     v = np.concatenate(vs)
                     lo, hi = v.min(0), v.max(0)
                     out[f'{name}:{tag}'] = ((lo + hi) / 2, np.array([1.0, 0, 0, 0]), (hi - lo) / 2)
@@ -223,6 +237,51 @@ def _verts(m, g):
     mid = m.geom_dataid[g]
     v = m.mesh_vert[m.mesh_vertadr[mid]:m.mesh_vertadr[mid] + m.mesh_vertnum[mid]]
     return v @ R.reshape(3, 3).T + m.geom_pos[g]
+
+
+def _box(v):
+    """(pos, quat, half sizes) of the box round points v along their principal axes"""
+    c = v.mean(0)
+    E = np.linalg.svd(v - c, full_matrices=False)[2].T          # columns: the box's axes
+    E[:, 2] *= np.sign(np.linalg.det(E))                         # right-handed
+    p = (v - c) @ E
+    lo, hi = p.min(0), p.max(0)
+    q = np.zeros(4)
+    mujoco.mju_mat2Quat(q, E.flatten())
+    return c + E @ ((lo + hi) / 2), q, (hi - lo) / 2
+
+
+def _surface(m, g, step=0.01):
+    """points on a mesh or cylinder geom's surface no more than `step` apart, in its body's frame"""
+    R = np.zeros(9)
+    mujoco.mju_quat2Mat(R, m.geom_quat[g])
+    if m.geom_type[g] == mujoco.mjtGeom.mjGEOM_MESH:
+        i = m.geom_dataid[g]
+        v = m.mesh_vert[m.mesh_vertadr[i]:m.mesh_vertadr[i] + m.mesh_vertnum[i]]
+        out = []
+        for tri in v[m.mesh_face[m.mesh_faceadr[i]:m.mesh_faceadr[i] + m.mesh_facenum[i]]]:
+            n = max(1, int(np.ceil(max(np.linalg.norm(tri[j] - tri[j - 1]) for j in range(3)) / step)))
+            a, b = np.meshgrid(np.arange(n + 1), np.arange(n + 1))
+            ok = a + b <= n
+            w = np.stack([a[ok], b[ok], n - a[ok] - b[ok]], 1) / n
+            out.append(w @ tri)
+        p = np.concatenate(out)
+    else:
+        r, h = m.geom_size[g][:2]
+        t = np.linspace(0, 2 * np.pi, max(8, int(2 * np.pi * r / step)), endpoint=False)
+        ring = np.stack([np.cos(t), np.sin(t)], 1)
+        side = [np.c_[r * ring, np.full(len(t), z)] for z in np.linspace(-h, h, max(2, int(2 * h / step) + 1))]
+        caps = [np.c_[f * r * ring, np.full(len(t), z)] for z in (-h, h) for f in np.linspace(0, 1, max(2, int(r / step) + 1))]
+        p = np.concatenate(side + caps)
+    return np.unique(np.round(p @ R.reshape(3, 3).T + m.geom_pos[g], 6), axis=0)
+
+
+def _leg_boxes(m, body):
+    """a box round each of a leg link's collision geoms bigger than LEG_MIN (its bounding radius),
+    in the body's frame (each geom split by k-means into up to 3 boxes did no better)"""
+    b = m.body(body).id
+    return [_box(_surface(m, g)) for g in range(m.ngeom)
+            if m.geom_bodyid[g] == b and m.geom_contype[g] & LEG and m.geom_rbound[g] > LEG_MIN]
 
 
 def _cylinder(m, body):
@@ -484,7 +543,9 @@ def build(layout=None, n_rung=N_RUNG, wall2=True):
     for body in spec.worldbody.find_all(mujoco.mjtObj.mjOBJ_BODY):
         n = nbox = 0
         for g in list(body.geoms):
-            if not (g.contype or g.conaffinity):
+            # ...and the legs (plan D2): nothing in the world collides with them, only
+            # rl.legs asks how near they are (from the full robot)
+            if not (g.contype or g.conaffinity) or g.contype & LEG:
                 spec.delete(g)
                 continue
             # the lidars and the roof under the head ones sit inside the cage, which
@@ -493,7 +554,8 @@ def build(layout=None, n_rung=N_RUNG, wall2=True):
                                                and 'lidar' in g.meshname):
                 spec.delete(g)
                 continue
-            if g.name.startswith('guard_'):
+            if g.name.startswith('guard_') or g.type == mujoco.mjtGeom.mjGEOM_CAPSULE:
+                g.name = g.name or f'{body.name}:guard{len(guard)}'   # the real robot's, unnamed
                 guard.append(g.name)          # capsules already: exact against a rung
             elif body.name.startswith('hook_') and g.type == mujoco.mjtGeom.mjGEOM_BOX:
                 g.name = f"{body.name}:{('shank', 'lip')[nbox]}"
@@ -529,6 +591,12 @@ def build(layout=None, n_rung=N_RUNG, wall2=True):
                                      friction=[1.0, 0.02, 0.001], rgba=[0.5, 0.6, 0.9, 0.6])
         if tag.startswith(('shank', 'lip')):
             _pad(g)
+    for body in (f'{n}_{sd}' for n in LEG_LINKS for sd in SIDES):
+        if any(full.body(i).name == body for i in range(full.nbody)):
+            for i, (pos, quat, size) in enumerate(_leg_boxes(full, body)):
+                spec.body(body).add_geom(name=f'{body}:legbox{i}', type=mujoco.mjtGeom.mjGEOM_BOX, pos=pos,
+                                         quat=quat, size=size, contype=0, conaffinity=0,
+                                         friction=[1.0, 0.02, 0.001], rgba=[0.5, 0.6, 0.9, 0.6])
     sl = slots(layout) if layout else slots(dict(rungs=[], walls=[
         ('wall_front', np.array([0.5, 0.3, 1.0]), np.array([-1.0, 0, 0]))]))
     rung_names = ([r[0] for r in layout['rungs']] if layout else [])
@@ -565,6 +633,12 @@ def build(layout=None, n_rung=N_RUNG, wall2=True):
             pair(r, w)
     for a, b in SELF + [(motor[f'{a}_L'], motor[f'{b}_R']) for a in DISTAL for b in DISTAL]:
         pair(a, b)
+    if any(m_.name == 'thigh_L' for m_ in spec.worldbody.find_all(mujoco.mjtObj.mjOBJ_BODY)):
+        box = lambda link: [n for n in geom if n.startswith(link + ':legbox')]
+        for a, b in LEG_SELF:
+            for x in box(f'{a}_L'):
+                for y in box(f'{b}_R'):
+                    pair(x, y)
     for s in list(spec.sensors):
         if s.name.startswith(DROP_SENSORS):
             spec.delete(s)

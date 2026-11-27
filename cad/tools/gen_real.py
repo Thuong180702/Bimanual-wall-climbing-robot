@@ -219,7 +219,7 @@ def build():
                     r, h, c0, ax = cylinder_of(mesh)
                     geoms.append(("cylinder", r, h, c0, ax))
                 else:
-                    geoms.append(("hull", mesh.convex_hull))
+                    geoms.append(("hull", mesh.convex_hull, occ_boxes(mesh)))
             for name, m, c, I in props:
                 M += m
                 S1 += m * c
@@ -240,7 +240,8 @@ def build():
                 h = gm[1].copy()
                 h.vertices = h.vertices * (1, -1, 1)
                 h.invert()
-                g.append(("hull", h))
+                ob = [(e, c * (1, -1, 1), S @ Rb @ S) for e, c, Rb in gm[2]]
+                g.append(("hull", h, ob))
             elif gm[0] == "capsule":
                 g.append(("capsule", gm[1], gm[2] * (1, -1, 1), gm[3] * (1, -1, 1)))
             elif gm[0] == "box":
@@ -255,6 +256,28 @@ def build():
         L["mass"] *= k
         L["I"] = L["I"] * k
     return links, drawn
+
+
+def occ_boxes(mesh, kmax=4):
+    """what a part hides from the lidars (rl.lidar's occ_* sites): the oriented boxes round its
+    surface, split by k-means into up to kmax pieces, each one more kept only where it cuts the
+    boxes' volume by a quarter. One box round an L-shaped part (the humerus: a top plate and an
+    outboard one) is twice the part and hid 26 rung cells its hull does not at the lesson hangs.
+    -> [(half extents, centre, rotation)] in the mesh's frame"""
+    from scipy.cluster.vq import kmeans2
+    v, _ = trimesh.remesh.subdivide_to_size(mesh.vertices, mesh.faces, 0.01)   # no face wider than 1 cm
+    pts = np.unique(np.round(v, 6), axis=0)
+    best, vol = None, np.inf
+    for k in range(1, kmax + 1):
+        lab = np.zeros(len(pts), int) if k == 1 else kmeans2(pts, k, minit="++", seed=0)[1]
+        obs = [trimesh.PointCloud(pts[lab == j]).bounding_box_oriented for j in range(k) if (lab == j).sum() >= 4]
+        if len(obs) != k:
+            break
+        w = sum(float(np.prod(o.primitive.extents)) for o in obs)
+        if w < 0.75 * vol:
+            best, vol = obs, w
+    return [(o.primitive.extents / 2, o.primitive.transform[:3, 3].copy(), o.primitive.transform[:3, :3].copy())
+            for o in best]
 
 
 # ------------------------------------------------------------------ the scene
@@ -308,11 +331,10 @@ def scene(links, drawn):
                 g[1].export(os.path.join(OUT, "meshes", nm + ".stl"))
                 assets.append('    <mesh name="%s" file="%s.stl"/>' % (nm, nm))
                 out.append('<geom class="col" type="mesh" mesh="%s"%s/>' % (nm, cls))
-                ob = g[1].bounding_box_oriented
-                T_ = ob.primitive.transform
-                q = np.zeros(4)
-                mujoco.mju_mat2Quat(q, T_[:3, :3].flatten())
-                occ.append(("box", ob.primitive.extents / 2, T_[:3, 3], q))
+                for e, c, Rb in g[2]:
+                    q = np.zeros(4)
+                    mujoco.mju_mat2Quat(q, np.ascontiguousarray(Rb).flatten())
+                    occ.append(("box", e, c, q))
             elif g[0] == "cylinder":
                 r, h, c, ax = g[1], g[2], g[3], g[4]
                 a, b = c - ax * h, c + ax * h

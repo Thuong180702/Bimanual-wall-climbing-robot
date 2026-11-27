@@ -83,16 +83,21 @@ class LegRig:
 
 def wall_faces(m):
     """every wall of a scene (geoms named wall_*) as (name, a point on its inner face, the
-    unit normal toward the robot): the side the rungs stand proud of (rl.mjx_scene._layout)"""
+    unit normal toward the robot): a box's thin axis, toward the side its rungs stand proud of
+    (rl.mjx_scene._layout); a plane's own z (rl.mjx_scene.c_path's walls)"""
     rungs = [m.geom_pos[g] for g in range(m.ngeom) if m.geom(g).name.startswith('rung_')]
     out = []
     for g in range(m.ngeom):
         if m.geom(g).name.startswith('wall_'):
-            c, sz = m.geom_pos[g], m.geom_size[g]
+            R = np.zeros(9)
+            mujoco.mju_quat2Mat(R, m.geom_quat[g])
+            R, c, sz = R.reshape(3, 3), m.geom_pos[g], m.geom_size[g]
+            if m.geom_type[g] == mujoco.mjtGeom.mjGEOM_PLANE:
+                out.append((m.geom(g).name, c.copy(), R[:, 2].copy()))
+                continue
             thin = int(np.argmin(sz))
             near = min(rungs, key=lambda p: np.linalg.norm(p - c))
-            n = np.zeros(3)
-            n[thin] = np.sign(near[thin] - c[thin]) or 1.0
+            n = R[:, thin] * (np.sign((near - c) @ R[:, thin]) or 1.0)
             out.append((m.geom(g).name, c + n * sz[thin], n))
     return out
 

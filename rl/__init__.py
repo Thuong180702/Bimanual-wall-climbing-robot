@@ -20,6 +20,9 @@ ROBOT = os.environ.get('ROBOT', 'v2')
 assert ROBOT in ('v2', 'real'), ROBOT
 MODEL = URDF if ROBOT == 'v2' else os.path.join(URDF, ROBOT)
 SCENE = os.path.join(MODEL, 'scene.xml')
+# the robot's own reference climbs and frozen policies (rl.rsi, rl.plan, rl.mjx_check): v2's in
+# rl/fixtures, another robot's in rl/fixtures/<ROBOT> -- a climb is a robot's joint states
+FIXTURES = os.path.join(ROOT, 'rl', 'fixtures', *([] if ROBOT == 'v2' else [ROBOT]))
 if URDF not in sys.path:            # climbing_env.py lives next to scene.xml
     sys.path.insert(0, URDF)
 

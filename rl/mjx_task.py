@@ -473,7 +473,7 @@ class MjxClimb:
 
     def _secure(self, pos, quat, size, wpos, wquat, fpos, fquat, qpos0):
         """ClimbTask.reset's physics: the lesson's keyframe (`qpos0`: rl.lessons.hang_qpos),
-        then 0.4 s closing the fingers to GRIP_SET. Deterministic, so it runs once per lesson."""
+        then 0.4 s closing the fingers from its setpoint to GRIP_SET. Deterministic, so it runs once per lesson."""
         m, mc = self._slot_model(pos, quat, size, wpos, wquat, fpos, fquat), self.mc
         d = mjx.make_data(self.mx).replace(
             qpos=qpos0, qvel=jp.asarray(mc.key_qvel[0]),
@@ -484,7 +484,8 @@ class MjxClimb:
 
         def one(carry, i):
             d, ngt = carry
-            ctrl = ctrl0.at[np.array(FINGERS)].set(GRIP_SET * (i + 1) / n)
+            c0 = ctrl0[np.array(FINGERS)]           # from the keyframe's own setpoint, as ClimbTask.reset
+            ctrl = ctrl0.at[np.array(FINGERS)].set(c0 + (GRIP_SET - c0) * (i + 1) / n)
             d = mjx.step(m, d.replace(ctrl=ctrl))
             con, _ = self._contact(d)
             return (d, jp.where((con > 0.0).any(), 0.0, ngt + self.dt)), None

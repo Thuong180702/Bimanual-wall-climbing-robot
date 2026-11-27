@@ -40,16 +40,17 @@ each gets its own check, because a failure in one is invisible to the others:
 """
 import os, pickle, subprocess, sys, time
 import numpy as np
+from . import FIXTURES
 from .estimator import NU
 
 # The policy the checks replay (--run to change): win17's best, 38.06M steps on the
 # full robot, lessons 1 and 2 and the steps below them. Frozen in the repo, so every
 # machine -- the GPU box included -- replays the same one.
-RUN = os.path.join(os.path.dirname(__file__), 'fixtures', 'win17')
+RUN = os.path.join(FIXTURES, 'win17')
 # ...and one learnt on what training runs now, the generated walls (rl.walls): gpu4's
 # best, 61.3M steps, families 1 and 2 at 85-90 %, family 3's rl.rsi starts at ~60 %
 # (its Adam moments and last rollout dropped: the policy alone, the same actions)
-WALLS_RUN = os.path.join(os.path.dirname(__file__), 'fixtures', 'gpu4')
+WALLS_RUN = os.path.join(FIXTURES, 'gpu4')
 # m an rl.rsi start may see a hook from where it is, on new noise draws: 99 % of the startable
 # rows within RSI_SEEN, every one within twice it. The error is the map's and the encoders' noise
 # through a long lever -- continuous, p50 33 mm and p90 59 mm at a family-8 row, 110 mm in 64
@@ -121,9 +122,12 @@ def check_task(lessons=(1, 2, 4, 7), steps=260):
     from .mjx_task import MjxClimb, LESSON_KEYS, REASONS, N_RUNG
 
     print(f"task: the JAX task on {jax.devices()[0].device_kind}, float64 -- compiling first")
+    from . import legs
     task = MjxClimb()
     start = jax.jit(task.start)
     update = jax.jit(task.update)
+    leg_j = jax.jit(task._leg_touch)
+    touched = 0
     pol = _policy()
     pol = pol and pol[0]
     worst = {}
@@ -186,7 +190,12 @@ def check_task(lessons=(1, 2, 4, 7), steps=260):
                                              jp.asarray(rec['w']), t.z, leg=t._leg_hit)
             n += 1
             why = REASONS[int(ij['reason'])]
-            ok = [close('obs', oj, o, 1e-5), close('reward', rj, r),
+            # rl.legs at this state, both ways: the C task's arrays and the MJX wall row
+            dd = t.env.data
+            lc = len(t.legs) > 0 and bool(legs.leg_touch(np, t.legs, dd.xpos, dd.xmat.reshape(-1, 3, 3),
+                                                          *t._rungs, *t._walls))
+            touched += lc
+            ok = [lc == bool(leg_j(st.d, st.wall)), close('obs', oj, o, 1e-5), close('reward', rj, r),
                   close('hold points', np.asarray(st.hold_pt), [t.hold[s][1] for s in 'LR']),
                   np.array_equal(np.asarray(st.seen)[:len(t.segs)], t.seen),
                   close('attitude', np.asarray(st.Rf), t._Rf),
@@ -211,7 +220,8 @@ def check_task(lessons=(1, 2, 4, 7), steps=260):
                 st, o = begin()
         print(f"task: lesson {k}: {n} steps equal (ends {ends or 'none'}, {banks} banked "
               f"steps, {switches} anchor switches, first grabs {grabs})")
-    print("task: largest differences " + ", ".join(f"{a} {b:.1e}" for a, b in worst.items()))
+    print("task: largest differences " + ", ".join(f"{a} {b:.1e}" for a, b in worst.items())
+          + (f"; a leg on the wall or a rung at {touched} states, C and MJX alike" if len(t.legs) else ""))
     # rl.rsi's starts, which ClimbTask has none of: the estimator begins where a climb's
     # has got to, each hook seen about as near where it is as along the climb from the
     # hang -- not where one accelerometer reading mid-swing puts it: 0.1-0.3 m
@@ -245,6 +255,9 @@ def check_stall():
     from . import climb_task as ct, rsi
     from .mjx_task import Batch, REASONS, LESSON_KEYS
     z, L, rng = rsi.load(), len(LESSON_KEYS), np.random.default_rng(0)
+    if z is None:
+        print("physics: this robot has no reference climbs yet (rl.rsi): the stall check waits for them")
+        return
     c = {rsi.label(z, i): i for i in range(len(z['climb_family']))}
     rows = lambda lab: np.nonzero(z['climb'] == c[lab])[0]
     r9, r6 = rows('f9 0.6'), rows('f6 0.3')
@@ -349,23 +362,36 @@ def check_physics(lessons=(1, 2, 7, 8)):
 
     rng = np.random.default_rng(0)
     o, _ = t.reset()
-    eq, ef = [], []
+    eq, ef, el = [], [], []
+    from .estimator import JOINTS
+    legq = np.array([t.env.model.joint(j).qposadr[0] for j in JOINTS[17:]], int)   # the real robot's legs
+    rest = np.setdiff1d(np.arange(t.env.model.nq), legq)
     for i in range(300):
         a = pol[0](o[None])[0] if pol else rng.uniform(-0.5, 0.5, NU)
         d0 = mjx.put_data(t.env.model, t.env.data)
         ctrl = np.clip(t.ctrl + ct.ACT_SCALE * np.clip(a, -1, 1), task.lo, task.hi)
         o, r, te, tr, _ = t.step(a)
         dj = one(d0, jp.asarray(ctrl, jp.float32))
-        eq.append(np.abs(np.asarray(dj.qpos) - t.env.data.qpos).max())
+        e = np.abs(np.asarray(dj.qpos) - t.env.data.qpos)
+        eq.append(e[rest].max())
+        el.append(e[legq].max() if len(legq) else 0.0)
         ef.append(np.abs(np.asarray(task._contact(dj)[0]) - [t._contact(s)[0] for s in 'LR']).max())
         if te or tr:
             o, _ = t.reset()
-    eq, ef = np.array(eq), np.array(ef)
+    eq, ef, el = np.array(eq), np.array(ef), np.array(el)
+    # The real robot hangs with its lidar guard on the wall at 0 mm: a state 1e-4 rad apart has it
+    # touching in one engine and just off in the other, and ~170 N moves between the guard and a
+    # hook (lesson 1, random actions: the guard's two capsules 170 N each in MJX, none in C, the
+    # joints 4e-4 apart: p90 21-23 N of a 503 N hang). So its hooks' loads are held to 5 % of the
+    # hang (v2's 5 N is 4 % of its 120 N), and its legs, which meet each other as boxes (rl.mjx_scene.LEG_SELF, box-box: C
+    # and MJX place those contacts differently), apart from the rest
+    tol_f = 5.0 if len(legq) == 0 else 0.05 * t.weight / 2
     print(f"physics: one control step from C's own state, {len(eq)} steps of "
           f"{'the policy' if pol else 'random actions'}: joints off by p50 {np.median(eq):.1e} "
           f"p90 {np.percentile(eq, 90):.1e} max {eq.max():.1e}; hook loads p50 "
-          f"{np.median(ef):.2f} p90 {np.percentile(ef, 90):.2f} max {ef.max():.0f} N")
-    assert np.percentile(eq, 90) < 1e-3 and np.percentile(ef, 90) < 5.0, \
+          f"{np.median(ef):.2f} p90 {np.percentile(ef, 90):.2f} max {ef.max():.0f} N (bound {tol_f:.0f})"
+          + (f"; legs p50 {np.median(el):.1e} p90 {np.percentile(el, 90):.1e} max {el.max():.1e}" if len(legq) else ""))
+    assert np.percentile(eq, 90) < 1e-3 and np.percentile(ef, 90) < tol_f and np.percentile(el, 90) < 5e-3, \
         "MJX and C part in one control step from the same state: a collision or the solver differs"
 
     # contacts live at once, measured in C where nothing caps them
@@ -463,6 +489,8 @@ def check_model(lessons=(1, 2), episodes=3, below=(0.35, 0.45, 0.55)):
     from .mjx_scene import ARM, build, c_path, lesson_layout
 
     pol = _policy()
+    from .estimator import JOINTS
+    LEG_BODIES = ('hip_', 'thigh_', 'calf_', 'ankle_', 'foot_')     # the real robot's legs
 
     def pairs(t):
         m, d = t.env.model, t.env.data
@@ -500,6 +528,9 @@ def check_model(lessons=(1, 2), episodes=3, below=(0.35, 0.45, 0.55)):
         below the contact's own softness (a loaded hook sinks 1-3 mm), so the stand-ins'
         surface is measured against the real links' wherever either is within 30 mm"""
         rng = np.random.default_rng(0)
+        # the joints judged one step on: the arms and waist. The legs meet each other as boxes in
+        # one robot and hulls in the other (LEG_BODIES below), and swing free otherwise
+        rest = np.array([F.env.model.joint(j).qposadr[0] for j in JOINTS[:17]])
         step, touch, n = [], collections.defaultdict(lambda: np.zeros(5)), 0
         err = collections.defaultdict(list)
         if arms:
@@ -535,7 +566,7 @@ def check_model(lessons=(1, 2), episodes=3, below=(0.35, 0.45, 0.55)):
                 o, r, te, tr, info = F.step(a)
                 for _ in range(ct.FRAME_SKIP):
                     S.env.step(ctrl)
-                step.append((np.abs(S.env.data.qpos[7:] - F.env.data.qpos[7:]).max(),
+                step.append((np.abs(S.env.data.qpos[rest] - F.env.data.qpos[rest]).max(),
                              np.linalg.norm(S.env.data.qpos[:3] - F.env.data.qpos[:3]) * 1e3,
                              max(abs(F._contact(s)[0] - S._contact(s)[0]) for s in 'LR')))
                 if te or tr:
@@ -548,10 +579,17 @@ def check_model(lessons=(1, 2), episodes=3, below=(0.35, 0.45, 0.55)):
         for key, (b, fo, so, ff, fs) in sorted(touch.items(), key=lambda kv: -kv[1][:3].sum()):
             if b + fo + so >= 0.01 * n:
                 arm = arms and 'rung' in key and any(k.rsplit('_', 1)[0] in ARM for k in key)
+                # the legs on each other: boxes (rl.mjx_scene.LEG_SELF), judged on what they miss
+                # only. They stand proud of the hulls -- a foot's box is twice the foot, the sole
+                # and the ankle bracket in one -- so the legs are kept apart early, never let
+                # through (lesson 1 at random: a foot and the other calf 31 % of the states on
+                # the simplified robot alone). ponytail: the hulls themselves as MJX mesh pairs
+                # would match, once timed on the GPU
+                leg = all(k.startswith(LEG_BODIES) for k in key)
                 print(f"         {key[0] + ' - ' + key[1]:>31}: both {b / n:5.1%}, only full "
                       f"{fo / n:5.1%}, only simplified {so / n:5.1%}; mean N {ff / n:6.1f} "
                       f"full, {fs / n:6.1f} simplified" + ('  (judged by surface, below)' if arm else ''))
-                assert arm or (fo <= 0.08 * n and so <= 0.08 * n), (
+                assert arm or (fo <= 0.08 * n and (leg or so <= 0.08 * n)), (
                     f"{label}: {key} touches on one robot and not the other in "
                     f"{max(fo, so) / n:.0%} of the same states")
         for link, v in sorted(err.items()):
@@ -573,8 +611,12 @@ def check_model(lessons=(1, 2), episodes=3, below=(0.35, 0.45, 0.55)):
     # -- the hook is on the rung in both -- but the force can, and the policy reads it
     # through the pad and the wrist: gpu1's gait on lesson 2 read 1398 N here against
     # the full robot's 199 (mean), p90 2855 N apart.
-    E = np.array(ends, float)
-    for name, m in (('near a rung end', E[:, 0] == 1), ('further in', E[:, 0] == 0)):
+    E = np.array(ends, float).reshape(-1, 5)
+    if pol is None or (E[:, 0] == 1).sum() == 0:
+        print(f"model: hooks near a rung end: {int((E[:, 0] == 1).sum())} states -- this robot has no trained "
+              f"gait yet to land them there (a policy's, after its canary): judged then")
+    for name, m in ((('near a rung end', E[:, 0] == 1), ('further in', E[:, 0] == 0))
+                    if pol is not None and (E[:, 0] == 1).sum() else ()):
         dl, dp = np.abs(E[m, 1] - E[m, 2]), np.abs(E[m, 3] - E[m, 4])
         print(f"model: hooks {name} ({m.sum()} states): |full - simplified| rung force p50 "
               f"{np.median(dl):.0f} p90 {np.percentile(dl, 90):.0f} N, pad p50 {np.median(dp):.0f} "
@@ -584,9 +626,9 @@ def check_model(lessons=(1, 2), episodes=3, below=(0.35, 0.45, 0.55)):
     # mean. Guarded so a stand-in that makes it worse is seen; the fix is in
     # rl.mjx_scene's RUNGS note, and SEAT_TOL keeps the reward away from it meanwhile
     m = E[:, 0] == 1
-    ratio = E[m, 2].mean() / E[m, 1].mean()
-    p90 = np.percentile(np.abs(E[m, 1] - E[m, 2]), 90)
-    assert m.sum() >= 50 and p90 <= 1000.0 and ratio <= 4.5, (
+    ratio = E[m, 2].mean() / E[m, 1].mean() if m.sum() else 0.0
+    p90 = np.percentile(np.abs(E[m, 1] - E[m, 2]), 90) if m.sum() else 0.0
+    assert pol is None or (m.sum() >= 50 and p90 <= 1000.0 and ratio <= 4.5), (
         f"a hook near a rung end bears {ratio:.1f}x the full robot's force on the simplified "
         f"one, p90 {p90:.0f} N apart ({m.sum()} states): worse than the known 3.3x, 689 N")
 

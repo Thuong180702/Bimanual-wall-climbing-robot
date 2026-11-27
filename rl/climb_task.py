@@ -23,6 +23,7 @@ fingers included.
 
     python -m rl.climb_task   # smoke check: every lesson hangs stable, API runs
 """
+import functools
 from fractions import Fraction
 import numpy as np, mujoco
 from .estimator import Estimator, JOINTS, NU, THROAT_PT, triad, rotvec
@@ -529,6 +530,13 @@ GRIP_STOP = np.radians(-37.0)   # finger setpoint limit: 3 deg inside GRIP_BAND'
 # after 0.6 s of it.
 
 
+@functools.lru_cache(None)
+def _full_robot():
+    """the full robot's scene, compiled once a process (rl.legs reads its leg geoms)"""
+    from . import SCENE
+    return mujoco.MjModel.from_xml_path(SCENE)
+
+
 class ClimbTask:
     def __init__(self, lesson=1, visual=True, xml=None, mirror=False, noise=True, spec=None):
         """`xml`: another scene of the same lesson -- `rl.mjx_scene.c_path`'s simplified
@@ -608,8 +616,9 @@ class ClimbTask:
                        np.array([m.geom_size[m.geom(nm).id][0] for nm in self.segs]),
                        np.ones(len(v), bool))
         # the legs swing in the air only (plan D2): one in a wall or a rung ends the episode
-        # (rl.legs; checked every substep in `_attached`). v2 has none.
-        self.legs = legs.LegRig(m)
+        # (rl.legs; checked every substep in `_attached`), read off the full robot: the simplified
+        # one (rl.mjx_scene.c_path) carries no leg geoms. v2 has none.
+        self.legs = legs.LegRig(m, _full_robot())
         self._walls = [np.array(x) for x in zip(*[f[1:] for f in legs.wall_faces(m)])]
         self._leg_hit = False
         self.obs_dim = len(self.reset()[0])
@@ -1956,9 +1965,9 @@ def main():
           f"({SLAM_RHO:.3f}); on, hanging still 60 s, the anchor is up to {max(map(abs, off))*1e3:.0f} mm off "
           f"along the rung, following the drift (correlation {follow:+.2f})")
 
-    # The map holds what the four Mid-360 can see (rl.lidar). Straight along a lidar's
-    # axis is its 38 deg blind cone and nearer than 0.1 m its blind zone, whatever is
-    # there; from the hang every lesson's start rung is in the map; and a map only
+    # The map holds what the lidars can see (rl.lidar). Straight along a Mid-360's axis
+    # is its 38 deg blind cone (an Airy has none) and nearer than 0.1 m any lidar's blind
+    # zone, whatever is there; from the hang every lesson's start rung is in the map; and a map only
     # grows -- a rung seen once stays, and one hidden behind the arms joins it once
     # the arms move.
     t = ClimbTask(6, noise=False)
@@ -1971,7 +1980,7 @@ def main():
         o, A = d.site_xpos[s_], X[s_][:, 2]
         side = np.cross(A, [0.0, 0.0, 1.0] if abs(A[2]) < 0.9 else [1.0, 0.0, 0.0])
         side /= np.linalg.norm(side)
-        for p_ in (o + 3.0 * A, o + 0.07 * (A + side) / np.linalg.norm(A + side)):
+        for p_ in ([o + 3.0 * A] if t.rig.fov[1] < 1.0 else []) + [o + 0.07 * (A + side) / np.linalg.norm(A + side)]:
             v = lidar.visible(np, one, d.site_xpos, d.site_xmat, p_[None], side[None],
                               np.array([0.01]), np.array([0.015]), np.array([True]))
             assert not v.any(), (t.env.model.site(s_).name, p_)
@@ -1988,7 +1997,7 @@ def main():
             break
     cov = lambda sn: ", ".join(f"{nm[5:]} {100 * v.mean():.0f} %" for nm, v in zip(t.segs, sn))
     assert t.seen.sum() > first.sum(), "150 steps of flailing showed the lidars nothing new"
-    print(f"lidar test: blind along each axis and inside 0.1 m; every lesson starts with its "
+    print(f"lidar test: blind {'along each axis and ' if t.rig.fov[1] < 1.0 else ''}inside 0.1 m; every lesson starts with its "
           f"start rung mapped; lesson 6 from the hang: {cov(first)} -- after 6 s of flailing "
           f"{cov(t.seen)}")
 

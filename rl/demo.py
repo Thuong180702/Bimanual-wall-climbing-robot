@@ -17,6 +17,7 @@ policy repeat exactly.
 """
 import argparse, os, pickle, subprocess
 import numpy as np, mujoco
+from . import FIXTURES
 
 from .climb_task import CONTROL_DT
 from .lessons import LESSONS, lesson_tag
@@ -41,7 +42,7 @@ def reference(task, name):
     policy: a lesson no trained policy climbs yet, shown by the motion its references teach"""
     from .climb_task import ACT_SCALE
     from .rsi import HERE
-    z = np.load(os.path.join(HERE, 'fixtures', name + '.npz'))
+    z = np.load(os.path.join(FIXTURES, name + '.npz'))
     rows, i = z['ctrl'], [0]
 
     def act(o):

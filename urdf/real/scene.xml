@@ -260,9 +260,11 @@
         <geom class="col" type="cylinder" size="0.05289" fromto="0.00040 -0.10000 0.16321 0.00019 -0.10000 0.10981"/>
         <site name="occ_base_link_0" type="box" group="5" size="0.05200 0.06364 0.15963" pos="0.00036 0.00000 0.19200" quat="0.500000 -0.500000 0.500000 0.500000"/>
         <site name="occ_base_link_1" type="cylinder" group="5" size="0.05289 0.02670" pos="0.00029 -0.00000 0.22249" quat="0.000000 0.999998 0.000000 0.001969"/>
-        <site name="occ_base_link_2" type="box" group="5" size="0.00800 0.07458 0.07479" pos="-0.00021 0.00036 0.23600" quat="0.683013 -0.183013 0.683013 0.183013"/>
-        <site name="occ_base_link_3" type="cylinder" group="5" size="0.05289 0.02670" pos="0.00029 0.10000 0.13651" quat="0.999998 -0.000000 0.001969 -0.000000"/>
-        <site name="occ_base_link_4" type="cylinder" group="5" size="0.05289 0.02670" pos="0.00029 -0.10000 0.13651" quat="-0.000000 0.999998 0.000000 -0.001969"/>
+        <site name="occ_base_link_2" type="box" group="5" size="0.00800 0.02073 0.06143" pos="0.04484 0.03057 0.23600" quat="0.625163 -0.330410 -0.625163 -0.330410"/>
+        <site name="occ_base_link_3" type="box" group="5" size="0.00800 0.02267 0.06423" pos="-0.04715 0.02271 0.23600" quat="0.598724 0.376204 -0.598724 0.376204"/>
+        <site name="occ_base_link_4" type="box" group="5" size="0.00800 0.02166 0.06288" pos="0.00590 -0.05295 0.23600" quat="-0.040037 -0.705972 -0.040037 0.705972"/>
+        <site name="occ_base_link_5" type="cylinder" group="5" size="0.05289 0.02670" pos="0.00029 0.10000 0.13651" quat="0.999998 -0.000000 0.001969 -0.000000"/>
+        <site name="occ_base_link_6" type="cylinder" group="5" size="0.05289 0.02670" pos="0.00029 -0.10000 0.13651" quat="-0.000000 0.999998 0.000000 -0.001969"/>
         <body name="torso_upper" pos="0.000000 0.000000 0.249000">
           <joint name="waist_yaw" type="hinge" axis="0 0 1" range="-0.78540 0.78540" armature="0.0192" frictionloss="0.4"/>
           <inertial pos="-0.040293 0.000245 0.135299" mass="13.742053" fullinertia="0.152314842 0.213112285 0.142244832 -0.00171288718 -0.00537954435 0.000603560326"/>
@@ -288,7 +290,7 @@
           <geom class="col" type="capsule" size="0.00800" fromto="0.11200 -0.08800 0.26700 0.19400 -0.08800 0.18700"/>
           <geom class="col" type="capsule" size="0.00800" fromto="0.19400 -0.08800 0.18700 0.19400 -0.08800 0.01700"/>
           <geom class="col" type="capsule" size="0.00800" fromto="0.19400 -0.08800 0.01700 0.10300 -0.08800 0.05100"/>
-          <site name="occ_torso_upper_0" type="box" group="5" size="0.09500 0.11300 0.14000" pos="0.01500 -0.00000 0.11900" quat="0.707107 0.000000 0.000000 -0.707107"/>
+          <site name="occ_torso_upper_0" type="box" group="5" size="0.09500 0.11300 0.14000" pos="0.01500 -0.00000 0.11900" quat="0.000000 -0.707107 0.707107 -0.000000"/>
           <site name="occ_torso_upper_1" type="box" group="5" size="0.03291 0.03500 0.06133" pos="-0.06000 -0.00000 0.32033" quat="0.000000 -0.707107 0.707107 -0.000000"/>
           <site name="occ_torso_upper_2" type="cylinder" group="5" size="0.06244 0.04264" pos="0.00035 0.04650 0.18700" quat="0.707106 -0.707106 0.000847 -0.000847"/>
           <site name="occ_torso_upper_3" type="cylinder" group="5" size="0.06244 0.04264" pos="0.00035 -0.04650 0.18700" quat="0.707106 -0.707106 -0.000847 0.000847"/>
@@ -319,56 +321,66 @@
             <geom class="vis" mesh="shoulder_L"/>
             <geom class="col" type="mesh" mesh="shoulder_L_col_0"/>
             <geom class="col" type="cylinder" size="0.08551" fromto="-0.00008 0.13600 0.00043 0.08458 0.13600 0.00052"/>
-            <site name="occ_shoulder_L_0" type="box" group="5" size="0.04814 0.07425 0.11071" pos="-0.00184 0.11033 -0.00134" quat="0.680028 0.684104 0.190362 -0.182554"/>
-            <site name="occ_shoulder_L_1" type="cylinder" group="5" size="0.08551 0.04233" pos="0.04225 0.13600 0.00047" quat="0.500240 0.499760 0.499760 0.500240"/>
+            <site name="occ_shoulder_L_0" type="box" group="5" size="0.00400 0.05678 0.08481" pos="-0.00400 0.16422 -0.00008" quat="-0.000000 0.000000 0.001213 0.999999"/>
+            <site name="occ_shoulder_L_1" type="box" group="5" size="0.04941 0.05422 0.06406" pos="-0.00214 0.05303 0.00001" quat="-0.017766 -0.316865 -0.005905 0.948286"/>
+            <site name="occ_shoulder_L_2" type="cylinder" group="5" size="0.08551 0.04233" pos="0.04225 0.13600 0.00047" quat="0.500240 0.499760 0.499760 0.500240"/>
             <body name="upper_arm_L" pos="0.000000 0.136000 0.000000">
               <joint name="shoulder_L_abduction" type="hinge" axis="1 0 0" range="-0.20944 3.14159" armature="0.0729807" frictionloss="0.2533"/>
               <inertial pos="-0.001725 -0.000000 -0.122900" mass="4.331914" fullinertia="0.0169193221 0.0162883706 0.014635736 -1.49416739e-09 0.000683027485 6.91684116e-09"/>
               <geom class="vis" mesh="upper_arm_L"/>
               <geom class="col" type="mesh" mesh="upper_arm_L_col_0"/>
               <geom class="col" type="cylinder" size="0.08551" fromto="0.00043 -0.00000 -0.18608 0.00052 0.00000 -0.10142"/>
-              <site name="occ_upper_arm_L_0" type="box" group="5" size="0.07075 0.08453 0.08476" pos="-0.00024 0.00041 -0.03075" quat="-0.183013 -0.683013 -0.183013 0.683013"/>
-              <site name="occ_upper_arm_L_1" type="cylinder" group="5" size="0.08551 0.04233" pos="0.00047 0.00000 -0.14375" quat="1.000000 -0.000000 0.000480 -0.000000"/>
+              <site name="occ_upper_arm_L_0" type="box" group="5" size="0.03672 0.04221 0.08410" pos="-0.00079 0.04240 -0.06478" quat="-0.007169 -0.707070 -0.007169 0.707070"/>
+              <site name="occ_upper_arm_L_1" type="box" group="5" size="0.01100 0.04642 0.05120" pos="-0.01100 0.00730 -0.01086" quat="0.000000 -0.000000 0.843228 0.537555"/>
+              <site name="occ_upper_arm_L_2" type="box" group="5" size="0.03670 0.04240 0.08459" pos="0.00089 -0.04243 -0.06480" quat="-0.004114 -0.707095 -0.004114 0.707095"/>
+              <site name="occ_upper_arm_L_3" type="cylinder" group="5" size="0.08551 0.04233" pos="0.00047 0.00000 -0.14375" quat="1.000000 -0.000000 0.000480 -0.000000"/>
               <body name="humerus_rot_L" pos="0.000000 0.000000 -0.186000">
                 <joint name="shoulder_L_rotation" type="hinge" axis="0 0 1" range="-1.22173 1.57080" armature="0.0729807" frictionloss="0.2533"/>
                 <inertial pos="-0.003189 0.045686 -0.084168" mass="4.739159" fullinertia="0.0146868506 0.0201325632 0.0123979405 -1.79177382e-05 0.000958729231 0.000286945138"/>
                 <geom class="vis" mesh="humerus_rot_L"/>
                 <geom class="col" type="mesh" mesh="humerus_rot_L_col_0"/>
                 <geom class="col" type="cylinder" size="0.08353" fromto="0.00000 0.09014 -0.09664 0.00000 -0.00013 -0.09643"/>
-                <site name="occ_humerus_rot_L_0" type="box" group="5" size="0.06959 0.09100 0.09190" pos="-0.00300 0.02219 -0.09171" quat="-0.006192 -0.707080 0.707080 -0.006192"/>
-                <site name="occ_humerus_rot_L_1" type="cylinder" group="5" size="0.08353 0.04514" pos="0.00000 0.04501 -0.09654" quat="0.707927 0.706286 0.000000 0.000000"/>
+                <site name="occ_humerus_rot_L_0" type="box" group="5" size="0.04069 0.04104 0.05983" pos="-0.05296 0.05231 -0.06083" quat="0.000000 -0.707107 0.707107 -0.000000"/>
+                <site name="occ_humerus_rot_L_1" type="box" group="5" size="0.00742 0.04853 0.06360" pos="-0.02495 -0.00323 -0.00727" quat="-0.249044 0.668237 -0.244815 -0.656888"/>
+                <site name="occ_humerus_rot_L_2" type="box" group="5" size="0.00600 0.04039 0.08576" pos="0.00540 0.07500 -0.14415" quat="-0.471358 -0.527088 0.527088 0.471358"/>
+                <site name="occ_humerus_rot_L_3" type="box" group="5" size="0.04812 0.04961 0.05044" pos="0.02859 0.05715 -0.04836" quat="0.586136 -0.387501 0.595920 0.388803"/>
+                <site name="occ_humerus_rot_L_4" type="cylinder" group="5" size="0.08353 0.04514" pos="0.00000 0.04501 -0.09654" quat="0.707927 0.706286 0.000000 0.000000"/>
                 <body name="fore_arm_L" pos="0.000000 0.000000 -0.097000">
                   <joint name="elbow_L" type="hinge" axis="0 1 0" range="-1.91986 0.00000" armature="0.247181" frictionloss="0.45"/>
                   <inertial pos="0.000000 -0.003238 -0.097198" mass="2.421076" fullinertia="0.00922739878 0.0102666673 0.00459225044 4.99926117e-10 -2.88146837e-09 0.000683733164"/>
                   <geom class="vis" mesh="fore_arm_L"/>
                   <geom class="col" type="mesh" mesh="fore_arm_L_col_0"/>
                   <geom class="col" type="cylinder" size="0.06238" fromto="0.00031 0.00000 -0.09392 0.00039 -0.00000 -0.15407"/>
-                  <site name="occ_fore_arm_L_0" type="box" group="5" size="0.06571 0.06900 0.10950" pos="-0.00000 -0.00029 -0.05250" quat="0.000000 -0.707107 0.707107 -0.000000"/>
-                  <site name="occ_fore_arm_L_1" type="cylinder" group="5" size="0.06238 0.03008" pos="0.00035 0.00000 -0.12400" quat="0.000000 1.000000 0.000000 0.000648"/>
+                  <site name="occ_fore_arm_L_0" type="box" group="5" size="0.01100 0.06452 0.06742" pos="0.00020 -0.01100 -0.00752" quat="0.500796 0.499203 -0.499203 -0.500796"/>
+                  <site name="occ_fore_arm_L_1" type="box" group="5" size="0.04587 0.06571 0.06900" pos="-0.00000 -0.00029 -0.11613" quat="0.000000 0.707107 -0.000000 -0.707107"/>
+                  <site name="occ_fore_arm_L_2" type="cylinder" group="5" size="0.06238 0.03008" pos="0.00035 0.00000 -0.12400" quat="0.000000 1.000000 0.000000 0.000648"/>
                   <body name="forearm_rot_L" pos="0.000000 0.000000 -0.154000">
                     <joint name="forearm_L_roll" type="hinge" axis="0 0 1" range="-1.48353 1.48353" armature="0.0188479" frictionloss="0.2667"/>
                     <inertial pos="0.000000 0.090665 -0.072635" mass="1.948791" fullinertia="0.00500500136 0.00379421188 0.00378018995 3.59103469e-09 -7.68659939e-09 0.00158162226"/>
                     <geom class="vis" mesh="forearm_rot_L"/>
                     <geom class="col" type="mesh" mesh="forearm_rot_L_col_0"/>
                     <geom class="col" type="cylinder" size="0.05411" fromto="-0.00000 0.13170 -0.08481 -0.00000 0.07690 -0.08459"/>
-                    <site name="occ_forearm_rot_L_0" type="box" group="5" size="0.04436 0.04699 0.08439" pos="0.00007 0.04706 -0.04294" quat="0.264807 -0.655232 0.655650 0.265839"/>
-                    <site name="occ_forearm_rot_L_1" type="cylinder" group="5" size="0.05411 0.02740" pos="-0.00000 0.10430 -0.08470" quat="0.708489 0.705722 0.000000 0.000000"/>
+                    <site name="occ_forearm_rot_L_0" type="box" group="5" size="0.01541 0.04698 0.06113" pos="-0.00018 0.06259 -0.07056" quat="0.707091 0.004788 -0.004788 -0.707091"/>
+                    <site name="occ_forearm_rot_L_1" type="box" group="5" size="0.00900 0.04372 0.04584" pos="-0.00048 0.00585 -0.00900" quat="0.502730 -0.497255 0.502730 0.497255"/>
+                    <site name="occ_forearm_rot_L_2" type="cylinder" group="5" size="0.05411 0.02740" pos="-0.00000 0.10430 -0.08470" quat="0.708489 0.705722 0.000000 0.000000"/>
                     <body name="wrist_L" pos="0.000000 0.000000 -0.085000">
                       <joint name="wrist_L_flexion" type="hinge" axis="0 1 0" range="-0.43633 0.43633" armature="0.00670262" frictionloss="0.1778"/>
                       <inertial pos="0.000950 0.008429 0.000000" mass="1.843567" fullinertia="0.00313128411 0.00173163359 0.0024408765 -8.95509135e-05 -1.67568575e-12 -1.34575171e-12"/>
                       <geom class="vis" mesh="wrist_L"/>
                       <geom class="col" type="mesh" mesh="wrist_L_col_0"/>
                       <geom class="col" type="cylinder" size="0.05411" fromto="-0.02745 -0.00000 0.00019 0.02735 0.00000 0.00041"/>
-                      <site name="occ_wrist_L_0" type="box" group="5" size="0.03581 0.04500 0.06077" pos="0.00018 0.01623 0.00000" quat="0.707107 0.707107 -0.000000 -0.000000"/>
-                      <site name="occ_wrist_L_1" type="cylinder" group="5" size="0.05411 0.02740" pos="-0.00005 -0.00000 0.00030" quat="0.500977 0.499021 0.499021 0.500977"/>
+                      <site name="occ_wrist_L_0" type="box" group="5" size="0.02294 0.04009 0.04500" pos="0.00658 0.06067 0.00000" quat="0.521027 0.000000 0.000000 -0.853540"/>
+                      <site name="occ_wrist_L_1" type="box" group="5" size="0.00400 0.03544 0.04500" pos="0.03025 -0.00911 -0.00000" quat="0.000000 -0.000000 1.000000 0.000000"/>
+                      <site name="occ_wrist_L_2" type="cylinder" group="5" size="0.05411 0.02740" pos="-0.00005 -0.00000 0.00030" quat="0.500977 0.499021 0.499021 0.500977"/>
                       <body name="wrist_dev_L" pos="0.000000 0.000000 0.000000">
                         <joint name="wrist_L_deviation" type="hinge" axis="1 0 0" range="-0.52360 0.34907" armature="0.00670262" frictionloss="0.1778"/>
                         <inertial pos="0.005983 -0.031849 -0.086482" mass="1.169099" fullinertia="0.00217236484 0.0023198011 0.00133950727 -0.000218004776 -0.000463965325 -0.000443648421"/>
                         <geom class="vis" mesh="wrist_dev_L"/>
                         <geom class="col" type="mesh" mesh="wrist_dev_L_col_0"/>
                         <geom class="col" type="cylinder" size="0.03999" fromto="0.00050 -0.07332 -0.09700 -0.00006 -0.00578 -0.09700"/>
-                        <site name="occ_wrist_dev_L_0" type="box" group="5" size="0.03450 0.04696 0.09228" pos="0.02241 -0.01617 -0.06464" quat="0.315423 0.699771 -0.632854 -0.101610"/>
-                        <site name="occ_wrist_dev_L_1" type="cylinder" group="5" size="0.03999 0.03377" pos="0.00022 -0.03955 -0.09700" quat="0.707101 -0.707101 -0.002923 0.002923"/>
+                        <site name="occ_wrist_dev_L_0" type="box" group="5" size="0.03512 0.04341 0.04698" pos="-0.00000 -0.01489 -0.10014" quat="0.499963 -0.499988 -0.500012 0.500037"/>
+                        <site name="occ_wrist_dev_L_1" type="box" group="5" size="0.00900 0.02993 0.04839" pos="0.03625 -0.00236 -0.01824" quat="0.066198 0.997807 0.000000 0.000000"/>
+                        <site name="occ_wrist_dev_L_2" type="cylinder" group="5" size="0.03999 0.03377" pos="0.00022 -0.03955 -0.09700" quat="0.707101 -0.707101 -0.002923 0.002923"/>
                         <body name="hook_L" pos="0.000000 0.000000 -0.097000" quat="0 0 0 1">
                           <joint name="finger_L" type="hinge" axis="0 1 0" range="-1.57080 0.34907" armature="0.0444964" frictionloss="0.8667"/>
                           <inertial pos="0.006341 -0.000650 -0.049393" mass="0.275928" fullinertia="0.000596225076 0.000607530995 0.000116118647 -1.07432862e-06 8.58038168e-05 7.00493357e-06"/>
@@ -394,56 +406,66 @@
             <geom class="vis" mesh="shoulder_R"/>
             <geom class="col" type="mesh" mesh="shoulder_R_col_0"/>
             <geom class="col" type="cylinder" size="0.08551" fromto="-0.00008 -0.13600 0.00043 0.08458 -0.13600 0.00052"/>
-            <site name="occ_shoulder_R_0" type="box" group="5" size="0.04814 0.07425 0.11071" pos="-0.00184 -0.11033 -0.00134" quat="0.684104 0.680028 0.182554 -0.190362"/>
-            <site name="occ_shoulder_R_1" type="cylinder" group="5" size="0.08551 0.04233" pos="0.04225 -0.13600 0.00047" quat="0.500240 0.499760 0.499760 0.500240"/>
+            <site name="occ_shoulder_R_0" type="box" group="5" size="0.00400 0.05678 0.08481" pos="-0.00400 -0.16422 -0.00008" quat="0.000000 0.000000 -0.001213 0.999999"/>
+            <site name="occ_shoulder_R_1" type="box" group="5" size="0.04941 0.05422 0.06406" pos="-0.00214 -0.05303 0.00001" quat="0.017766 -0.316865 0.005905 0.948286"/>
+            <site name="occ_shoulder_R_2" type="cylinder" group="5" size="0.08551 0.04233" pos="0.04225 -0.13600 0.00047" quat="0.500240 0.499760 0.499760 0.500240"/>
             <body name="upper_arm_R" pos="0.000000 -0.136000 0.000000">
               <joint name="shoulder_R_abduction" type="hinge" axis="1 0 0" range="-3.14159 0.20944" armature="0.0729807" frictionloss="0.2533"/>
               <inertial pos="-0.001725 0.000000 -0.122900" mass="4.331914" fullinertia="0.0169193221 0.0162883706 0.014635736 1.49416739e-09 0.000683027485 -6.91684116e-09"/>
               <geom class="vis" mesh="upper_arm_R"/>
               <geom class="col" type="mesh" mesh="upper_arm_R_col_0"/>
               <geom class="col" type="cylinder" size="0.08551" fromto="0.00043 0.00000 -0.18608 0.00052 -0.00000 -0.10142"/>
-              <site name="occ_upper_arm_R_0" type="box" group="5" size="0.07075 0.08453 0.08476" pos="-0.00024 -0.00041 -0.03075" quat="0.183013 -0.683013 0.183013 0.683013"/>
-              <site name="occ_upper_arm_R_1" type="cylinder" group="5" size="0.08551 0.04233" pos="0.00047 -0.00000 -0.14375" quat="1.000000 0.000000 0.000480 0.000000"/>
+              <site name="occ_upper_arm_R_0" type="box" group="5" size="0.03672 0.04221 0.08410" pos="-0.00079 -0.04240 -0.06478" quat="0.007169 -0.707070 0.007169 0.707070"/>
+              <site name="occ_upper_arm_R_1" type="box" group="5" size="0.01100 0.04642 0.05120" pos="-0.01100 -0.00730 -0.01086" quat="0.000000 0.000000 0.843228 -0.537555"/>
+              <site name="occ_upper_arm_R_2" type="box" group="5" size="0.03670 0.04240 0.08459" pos="0.00089 0.04243 -0.06480" quat="0.004114 -0.707095 0.004114 0.707095"/>
+              <site name="occ_upper_arm_R_3" type="cylinder" group="5" size="0.08551 0.04233" pos="0.00047 -0.00000 -0.14375" quat="1.000000 0.000000 0.000480 0.000000"/>
               <body name="humerus_rot_R" pos="0.000000 0.000000 -0.186000">
                 <joint name="shoulder_R_rotation" type="hinge" axis="0 0 1" range="-1.57080 1.22173" armature="0.0729807" frictionloss="0.2533"/>
                 <inertial pos="-0.003189 -0.045686 -0.084168" mass="4.739159" fullinertia="0.0146868506 0.0201325632 0.0123979405 1.79177382e-05 0.000958729231 -0.000286945138"/>
                 <geom class="vis" mesh="humerus_rot_R"/>
                 <geom class="col" type="mesh" mesh="humerus_rot_R_col_0"/>
                 <geom class="col" type="cylinder" size="0.08353" fromto="0.00000 -0.09014 -0.09664 0.00000 0.00013 -0.09643"/>
-                <site name="occ_humerus_rot_R_0" type="box" group="5" size="0.06959 0.09100 0.09190" pos="-0.00300 -0.02219 -0.09171" quat="-0.006192 0.707080 -0.707080 -0.006192"/>
-                <site name="occ_humerus_rot_R_1" type="cylinder" group="5" size="0.08353 0.04514" pos="0.00000 -0.04501 -0.09654" quat="0.707927 -0.706286 0.000000 0.000000"/>
+                <site name="occ_humerus_rot_R_0" type="box" group="5" size="0.04069 0.04104 0.05983" pos="-0.05296 -0.05231 -0.06083" quat="0.000000 0.707107 0.707107 0.000000"/>
+                <site name="occ_humerus_rot_R_1" type="box" group="5" size="0.00742 0.04853 0.06360" pos="-0.02495 0.00323 -0.00727" quat="0.249044 0.668237 0.244815 -0.656888"/>
+                <site name="occ_humerus_rot_R_2" type="box" group="5" size="0.00600 0.04039 0.08576" pos="0.00540 -0.07500 -0.14415" quat="-0.471358 0.527088 0.527088 -0.471358"/>
+                <site name="occ_humerus_rot_R_3" type="box" group="5" size="0.04812 0.04961 0.05044" pos="0.02859 -0.05715 -0.04836" quat="0.586136 0.387501 0.595920 -0.388803"/>
+                <site name="occ_humerus_rot_R_4" type="cylinder" group="5" size="0.08353 0.04514" pos="0.00000 -0.04501 -0.09654" quat="0.707927 -0.706286 0.000000 0.000000"/>
                 <body name="fore_arm_R" pos="0.000000 0.000000 -0.097000">
                   <joint name="elbow_R" type="hinge" axis="0 1 0" range="-1.91986 0.00000" armature="0.247181" frictionloss="0.45"/>
                   <inertial pos="0.000000 0.003238 -0.097198" mass="2.421076" fullinertia="0.00922739878 0.0102666673 0.00459225044 -4.99926117e-10 -2.88146837e-09 -0.000683733164"/>
                   <geom class="vis" mesh="fore_arm_R"/>
                   <geom class="col" type="mesh" mesh="fore_arm_R_col_0"/>
                   <geom class="col" type="cylinder" size="0.06238" fromto="0.00031 -0.00000 -0.09392 0.00039 0.00000 -0.15407"/>
-                  <site name="occ_fore_arm_R_0" type="box" group="5" size="0.06571 0.06900 0.10950" pos="-0.00000 0.00029 -0.05250" quat="0.000000 -0.707107 0.707107 -0.000000"/>
-                  <site name="occ_fore_arm_R_1" type="cylinder" group="5" size="0.06238 0.03008" pos="0.00035 -0.00000 -0.12400" quat="-0.000000 1.000000 -0.000000 0.000648"/>
+                  <site name="occ_fore_arm_R_0" type="box" group="5" size="0.01100 0.06452 0.06742" pos="0.00020 0.01100 -0.00752" quat="0.500796 -0.499203 -0.499203 0.500796"/>
+                  <site name="occ_fore_arm_R_1" type="box" group="5" size="0.04587 0.06571 0.06900" pos="-0.00000 0.00029 -0.11613" quat="-0.000000 0.707107 0.000000 -0.707107"/>
+                  <site name="occ_fore_arm_R_2" type="cylinder" group="5" size="0.06238 0.03008" pos="0.00035 -0.00000 -0.12400" quat="-0.000000 1.000000 -0.000000 0.000648"/>
                   <body name="forearm_rot_R" pos="0.000000 0.000000 -0.154000">
                     <joint name="forearm_R_roll" type="hinge" axis="0 0 1" range="-1.48353 1.48353" armature="0.0188479" frictionloss="0.2667"/>
                     <inertial pos="0.000000 -0.090665 -0.072635" mass="1.948791" fullinertia="0.00500500136 0.00379421188 0.00378018995 -3.59103469e-09 -7.68659939e-09 -0.00158162226"/>
                     <geom class="vis" mesh="forearm_rot_R"/>
                     <geom class="col" type="mesh" mesh="forearm_rot_R_col_0"/>
                     <geom class="col" type="cylinder" size="0.05411" fromto="-0.00000 -0.13170 -0.08481 -0.00000 -0.07690 -0.08459"/>
-                    <site name="occ_forearm_rot_R_0" type="box" group="5" size="0.04436 0.04699 0.08439" pos="0.00007 -0.04706 -0.04294" quat="0.265839 0.655650 -0.655232 0.264807"/>
-                    <site name="occ_forearm_rot_R_1" type="cylinder" group="5" size="0.05411 0.02740" pos="-0.00000 -0.10430 -0.08470" quat="0.708489 -0.705722 0.000000 0.000000"/>
+                    <site name="occ_forearm_rot_R_0" type="box" group="5" size="0.01541 0.04698 0.06113" pos="-0.00018 -0.06259 -0.07056" quat="0.707091 -0.004788 -0.004788 0.707091"/>
+                    <site name="occ_forearm_rot_R_1" type="box" group="5" size="0.00900 0.04372 0.04584" pos="-0.00048 -0.00585 -0.00900" quat="0.502730 0.497255 0.502730 -0.497255"/>
+                    <site name="occ_forearm_rot_R_2" type="cylinder" group="5" size="0.05411 0.02740" pos="-0.00000 -0.10430 -0.08470" quat="0.708489 -0.705722 0.000000 0.000000"/>
                     <body name="wrist_R" pos="0.000000 0.000000 -0.085000">
                       <joint name="wrist_R_flexion" type="hinge" axis="0 1 0" range="-0.43633 0.43633" armature="0.00670262" frictionloss="0.1778"/>
                       <inertial pos="0.000950 -0.008429 0.000000" mass="1.843567" fullinertia="0.00313128411 0.00173163359 0.0024408765 8.95509135e-05 -1.67568575e-12 1.34575171e-12"/>
                       <geom class="vis" mesh="wrist_R"/>
                       <geom class="col" type="mesh" mesh="wrist_R_col_0"/>
                       <geom class="col" type="cylinder" size="0.05411" fromto="-0.02745 0.00000 0.00019 0.02735 -0.00000 0.00041"/>
-                      <site name="occ_wrist_R_0" type="box" group="5" size="0.03581 0.04500 0.06077" pos="0.00018 -0.01623 -0.00000" quat="0.000000 0.000000 0.707107 -0.707107"/>
-                      <site name="occ_wrist_R_1" type="cylinder" group="5" size="0.05411 0.02740" pos="-0.00005 0.00000 0.00030" quat="0.500977 0.499021 0.499021 0.500977"/>
+                      <site name="occ_wrist_R_0" type="box" group="5" size="0.02294 0.04009 0.04500" pos="0.00658 -0.06067 0.00000" quat="0.521027 -0.000000 0.000000 0.853540"/>
+                      <site name="occ_wrist_R_1" type="box" group="5" size="0.00400 0.03544 0.04500" pos="0.03025 0.00911 -0.00000" quat="0.000000 0.000000 1.000000 0.000000"/>
+                      <site name="occ_wrist_R_2" type="cylinder" group="5" size="0.05411 0.02740" pos="-0.00005 0.00000 0.00030" quat="0.500977 0.499021 0.499021 0.500977"/>
                       <body name="wrist_dev_R" pos="0.000000 0.000000 0.000000">
                         <joint name="wrist_R_deviation" type="hinge" axis="1 0 0" range="-0.34907 0.52360" armature="0.00670262" frictionloss="0.1778"/>
                         <inertial pos="0.005983 0.031849 -0.086482" mass="1.169099" fullinertia="0.00217236484 0.0023198011 0.00133950727 0.000218004776 -0.000463965325 0.000443648421"/>
                         <geom class="vis" mesh="wrist_dev_R"/>
                         <geom class="col" type="mesh" mesh="wrist_dev_R_col_0"/>
                         <geom class="col" type="cylinder" size="0.03999" fromto="0.00050 0.07332 -0.09700 -0.00006 0.00578 -0.09700"/>
-                        <site name="occ_wrist_dev_R_0" type="box" group="5" size="0.03450 0.04696 0.09228" pos="0.02241 0.01617 -0.06464" quat="-0.101610 -0.632854 0.699771 0.315423"/>
-                        <site name="occ_wrist_dev_R_1" type="cylinder" group="5" size="0.03999 0.03377" pos="0.00022 0.03955 -0.09700" quat="0.707101 0.707101 -0.002923 -0.002923"/>
+                        <site name="occ_wrist_dev_R_0" type="box" group="5" size="0.03512 0.04341 0.04698" pos="-0.00000 0.01489 -0.10014" quat="-0.499963 -0.499988 0.500012 0.500037"/>
+                        <site name="occ_wrist_dev_R_1" type="box" group="5" size="0.00900 0.02993 0.04839" pos="0.03625 0.00236 -0.01824" quat="-0.066198 0.997807 -0.000000 0.000000"/>
+                        <site name="occ_wrist_dev_R_2" type="cylinder" group="5" size="0.03999 0.03377" pos="0.00022 0.03955 -0.09700" quat="0.707101 0.707101 -0.002923 -0.002923"/>
                         <body name="hook_R" pos="0.000000 0.000000 -0.097000" quat="0 0 0 1">
                           <joint name="finger_R" type="hinge" axis="0 1 0" range="-1.57080 0.34907" armature="0.0444964" frictionloss="0.8667"/>
                           <inertial pos="0.006341 0.000650 -0.049393" mass="0.275928" fullinertia="0.000596225076 0.000607530995 0.000116118647 1.07432862e-06 8.58038168e-05 -7.00493357e-06"/>
@@ -472,10 +494,14 @@
           <geom class="col" type="cylinder" size="0.06244" fromto="-0.15014 0.01500 0.14045 -0.06485 0.01500 0.14024" contype="2" conaffinity="2"/>
           <geom class="col" type="mesh" mesh="hip_yaw_L_col_2" contype="2" conaffinity="2"/>
           <geom class="col" type="mesh" mesh="hip_yaw_L_col_3" contype="2" conaffinity="2"/>
-          <site name="occ_hip_yaw_L_0" type="box" group="5" size="0.07230 0.09800 0.12388" pos="-0.06200 0.02374 0.08415" quat="-0.027919 0.706559 -0.706552 -0.027919"/>
-          <site name="occ_hip_yaw_L_1" type="cylinder" group="5" size="0.06244 0.04264" pos="-0.10750 0.01500 0.14035" quat="0.499401 0.500599 0.500599 0.499401"/>
-          <site name="occ_hip_yaw_L_2" type="box" group="5" size="0.01650 0.02887 0.03857" pos="-0.16650 0.02213 0.13357" quat="-0.000000 -0.000000 -0.400038 0.916499"/>
-          <site name="occ_hip_yaw_L_3" type="box" group="5" size="0.01097 0.01300 0.08095" pos="-0.17400 0.05389 0.05782" quat="-0.003926 0.707096 0.707096 0.003926"/>
+          <site name="occ_hip_yaw_L_0" type="box" group="5" size="0.03400 0.05707 0.11236" pos="-0.12600 -0.01984 0.06918" quat="-0.000000 -0.000000 -0.242988 0.970029"/>
+          <site name="occ_hip_yaw_L_1" type="box" group="5" size="0.03900 0.05192 0.09636" pos="-0.11237 0.04975 0.12847" quat="0.175716 -0.642999 0.729154 0.154954"/>
+          <site name="occ_hip_yaw_L_2" type="box" group="5" size="0.02593 0.03597 0.07032" pos="-0.02286 0.02560 0.08593" quat="0.645506 -0.288656 -0.645506 -0.288656"/>
+          <site name="occ_hip_yaw_L_3" type="cylinder" group="5" size="0.06244 0.04264" pos="-0.10750 0.01500 0.14035" quat="0.499401 0.500599 0.500599 0.499401"/>
+          <site name="occ_hip_yaw_L_4" type="box" group="5" size="0.01650 0.02887 0.03857" pos="-0.16650 0.02213 0.13357" quat="-0.000000 -0.000000 -0.400045 0.916496"/>
+          <site name="occ_hip_yaw_L_5" type="box" group="5" size="0.01094 0.01300 0.02203" pos="-0.17400 0.05378 -0.00110" quat="-0.026434 0.706613 0.706613 0.026434"/>
+          <site name="occ_hip_yaw_L_6" type="box" group="5" size="0.01095 0.01300 0.02941" pos="-0.17400 0.05426 0.10946" quat="0.706733 0.022981 0.022981 -0.706733"/>
+          <site name="occ_hip_yaw_L_7" type="box" group="5" size="0.00400 0.00800 0.02278" pos="-0.17200 0.05398 0.05043" quat="0.000000 -0.000000 0.999985 0.005555"/>
           <body name="hip_roll_L" pos="0.000000 0.000000 0.000000">
             <joint name="hip_L_roll" type="hinge" axis="1 0 0" range="-0.34907 0.78540" armature="0.236515" frictionloss="0.7467"/>
             <inertial pos="-0.015910 -0.008587 -0.000079" mass="4.446002" fullinertia="0.0108926314 0.0220582312 0.0184385563 7.99315315e-05 -5.4877805e-05 1.78124214e-05"/>
@@ -483,9 +509,10 @@
             <geom class="col" type="mesh" mesh="hip_roll_L_col_0" contype="2" conaffinity="2"/>
             <geom class="col" type="cylinder" size="0.08551" fromto="0.00000 -0.04233 0.00052 0.00000 0.04233 0.00043" contype="2" conaffinity="2"/>
             <geom class="col" type="mesh" mesh="hip_roll_L_col_2" contype="2" conaffinity="2"/>
-            <site name="occ_hip_roll_L_0" type="box" group="5" size="0.04013 0.08180 0.12814" pos="-0.04291 -0.01813 -0.01727" quat="-0.395571 -0.586109 0.586109 0.395571"/>
-            <site name="occ_hip_roll_L_1" type="cylinder" group="5" size="0.08551 0.04233" pos="0.00000 -0.00000 0.00047" quat="0.706767 -0.707446 0.000000 0.000000"/>
-            <site name="occ_hip_roll_L_2" type="box" group="5" size="0.01100 0.02389 0.04535" pos="-0.17200 0.02136 -0.00011" quat="-0.000000 -0.000000 -0.706131 0.708081"/>
+            <site name="occ_hip_roll_L_0" type="box" group="5" size="0.04013 0.06733 0.07002" pos="-0.11198 -0.01813 -0.00021" quat="-0.500000 -0.500000 0.500000 0.500000"/>
+            <site name="occ_hip_roll_L_1" type="box" group="5" size="0.00800 0.06432 0.08191" pos="0.01749 -0.05025 0.00071" quat="0.012539 0.706996 0.706996 0.012539"/>
+            <site name="occ_hip_roll_L_2" type="cylinder" group="5" size="0.08551 0.04233" pos="0.00000 -0.00000 0.00047" quat="0.706767 -0.707446 0.000000 0.000000"/>
+            <site name="occ_hip_roll_L_3" type="box" group="5" size="0.01100 0.02389 0.04535" pos="-0.17200 0.02136 -0.00011" quat="-0.000000 -0.000000 -0.706132 0.708080"/>
             <body name="thigh_L" pos="0.000000 0.000000 0.000000">
               <joint name="hip_L_pitch" type="hinge" axis="0 1 0" range="-2.18166 0.52360" armature="0.0729807" frictionloss="0.2533"/>
               <inertial pos="0.002373 0.006384 -0.205980" mass="6.067482" fullinertia="0.0549424578 0.0570329391 0.0197734466 -0.00144776838 -0.000131769186 -0.00809020606"/>
@@ -494,10 +521,13 @@
               <geom class="col" type="cylinder" size="0.08551" fromto="0.00043 -0.03983 -0.18400 0.00052 0.04483 -0.18400" contype="2" conaffinity="2"/>
               <geom class="col" type="mesh" mesh="thigh_L_col_2" contype="2" conaffinity="2"/>
               <geom class="col" type="mesh" mesh="thigh_L_col_3" contype="2" conaffinity="2"/>
-              <site name="occ_thigh_L_0" type="box" group="5" size="0.05188 0.08751 0.20711" pos="-0.00174 0.01488 -0.17147" quat="0.091132 -0.701210 0.701210 -0.091132"/>
-              <site name="occ_thigh_L_1" type="cylinder" group="5" size="0.08551 0.04233" pos="0.00047 0.00250 -0.18400" quat="0.707107 -0.707107 0.000340 -0.000340"/>
-              <site name="occ_thigh_L_2" type="box" group="5" size="0.00600 0.03999 0.06530" pos="-0.00081 -0.04575 -0.20960" quat="-0.011045 -0.707021 0.707021 0.011045"/>
-              <site name="occ_thigh_L_3" type="box" group="5" size="0.01600 0.01791 0.09830" pos="-0.02813 -0.05575 -0.33951" quat="0.707097 -0.003762 0.003762 -0.707097"/>
+              <site name="occ_thigh_L_0" type="box" group="5" size="0.05188 0.08908 0.10125" pos="0.01767 0.01488 -0.27942" quat="0.705111 0.053083 -0.053083 -0.705111"/>
+              <site name="occ_thigh_L_1" type="box" group="5" size="0.01225 0.08610 0.11251" pos="-0.02455 0.05450 -0.07966" quat="0.701210 0.091131 -0.091131 -0.701210"/>
+              <site name="occ_thigh_L_2" type="cylinder" group="5" size="0.08551 0.04233" pos="0.00047 0.00250 -0.18400" quat="0.707107 -0.707107 0.000340 -0.000340"/>
+              <site name="occ_thigh_L_3" type="box" group="5" size="0.00600 0.03999 0.06530" pos="-0.00081 -0.04575 -0.20960" quat="0.707020 -0.011048 0.011048 -0.707020"/>
+              <site name="occ_thigh_L_4" type="box" group="5" size="0.01600 0.01790 0.02958" pos="-0.02573 -0.05575 -0.27069" quat="0.052858 -0.705128 0.705128 -0.052858"/>
+              <site name="occ_thigh_L_5" type="box" group="5" size="0.01600 0.01790 0.02974" pos="-0.02897 -0.05575 -0.40808" quat="0.707107 0.000000 0.000000 -0.707107"/>
+              <site name="occ_thigh_L_6" type="box" group="5" size="0.00600 0.01100 0.03296" pos="-0.02821 -0.06075 -0.33925" quat="0.707097 -0.003765 0.003765 -0.707097"/>
               <body name="calf_L" pos="0.000000 0.000000 -0.340000">
                 <joint name="knee_L" type="hinge" axis="0 1 0" range="0.00000 2.35619" armature="0.078936" frictionloss="0.2635"/>
                 <inertial pos="0.021062 0.000131 -0.170800" mass="5.110780" fullinertia="0.0452065879 0.0476149998 0.00889345035 -9.30770974e-06 -0.00113039503 -0.000790569213"/>
@@ -510,26 +540,32 @@
                 <geom class="col" type="mesh" mesh="calf_L_col_5" contype="2" conaffinity="2"/>
                 <geom class="col" type="mesh" mesh="calf_L_col_6" contype="2" conaffinity="2"/>
                 <geom class="col" type="mesh" mesh="calf_L_col_7" contype="2" conaffinity="2"/>
-                <site name="occ_calf_L_0" type="box" group="5" size="0.00600 0.02800 0.06335" pos="-0.01711 -0.04575 -0.03113" quat="0.684896 -0.175835 0.175835 -0.684896"/>
+                <site name="occ_calf_L_0" type="box" group="5" size="0.00600 0.02800 0.06335" pos="-0.01711 -0.04575 -0.03113" quat="0.684900 0.175818 0.175818 0.684900"/>
                 <site name="occ_calf_L_1" type="box" group="5" size="0.03750 0.05959 0.19685" pos="0.03143 0.00250 -0.16666" quat="0.707097 0.003714 -0.003714 -0.707097"/>
                 <site name="occ_calf_L_2" type="cylinder" group="5" size="0.05411 0.02740" pos="0.03530 0.00270 -0.13000" quat="0.707105 -0.707105 0.001384 -0.001384"/>
                 <site name="occ_calf_L_3" type="cylinder" group="5" size="0.05411 0.02740" pos="0.03530 -0.00270 -0.24200" quat="0.707105 0.707105 0.001384 0.001384"/>
-                <site name="occ_calf_L_4" type="box" group="5" size="0.00750 0.02598 0.03672" pos="0.02418 0.03750 -0.13125" quat="-0.470575 -0.527787 0.527787 0.470575"/>
-                <site name="occ_calf_L_5" type="box" group="5" size="0.00750 0.02597 0.03669" pos="0.02417 -0.03750 -0.24051" quat="0.532905 0.464771 -0.464771 -0.532905"/>
-                <site name="occ_calf_L_6" type="box" group="5" size="0.01179 0.01373 0.13863" pos="-0.03026 0.04963 -0.24326" quat="0.054768 0.859447 -0.497015 -0.106427"/>
-                <site name="occ_calf_L_7" type="box" group="5" size="0.01192 0.01298 0.09292" pos="-0.03512 -0.04629 -0.29505" quat="0.682358 0.155307 0.186652 0.689513"/>
+                <site name="occ_calf_L_4" type="box" group="5" size="0.00750 0.02598 0.03672" pos="0.02418 0.03750 -0.13125" quat="-0.470576 -0.527786 0.527786 0.470576"/>
+                <site name="occ_calf_L_5" type="box" group="5" size="0.00750 0.02597 0.03669" pos="0.02417 -0.03750 -0.24051" quat="0.532906 0.464770 -0.464770 -0.532906"/>
+                <site name="occ_calf_L_6" type="box" group="5" size="0.01173 0.01175 0.04081" pos="-0.05577 0.05199 -0.33777" quat="0.882097 0.020872 0.113490 0.456716"/>
+                <site name="occ_calf_L_7" type="box" group="5" size="0.00504 0.01293 0.03433" pos="-0.00415 0.04906 -0.14215" quat="-0.051860 -0.704624 0.705628 0.053899"/>
+                <site name="occ_calf_L_8" type="box" group="5" size="0.00496 0.00500 0.02477" pos="-0.02204 0.04935 -0.20576" quat="0.006701 0.989994 -0.070887 -0.121829"/>
+                <site name="occ_calf_L_9" type="box" group="5" size="0.00497 0.00499 0.02831" pos="-0.03661 0.04958 -0.26412" quat="-0.121464 -0.071104 0.989988 0.010727"/>
+                <site name="occ_calf_L_10" type="box" group="5" size="0.00496 0.00500 0.01265" pos="-0.01374 -0.04921 -0.25441" quat="-0.011214 0.967785 0.057124 -0.244955"/>
+                <site name="occ_calf_L_11" type="box" group="5" size="0.01176 0.01176 0.03778" pos="-0.05986 -0.05072 -0.34420" quat="0.033420 0.943656 -0.168007 -0.283142"/>
+                <site name="occ_calf_L_12" type="box" group="5" size="0.00504 0.01294 0.01296" pos="0.00249 -0.04900 -0.22437" quat="0.099729 0.700102 0.700276 0.097590"/>
+                <site name="occ_calf_L_13" type="box" group="5" size="0.00497 0.00499 0.01686" pos="-0.03179 -0.04945 -0.28778" quat="-0.244617 -0.069136 0.967047 0.014264"/>
                 <body name="ankle_L" pos="0.000000 0.000000 -0.340000">
                   <joint name="ankle_L_pitch" type="hinge" axis="0 1 0" range="-0.87266 0.69813" armature="0.0279518" frictionloss="0.5134"/>
                   <inertial pos="-0.000000 0.000651 0.000000" mass="0.407674" fullinertia="8.55039202e-05 0.000107105701 0.000150465076 9.08380886e-22 -4.11569994e-20 -2.11934894e-19"/>
                   <geom class="vis" mesh="ankle_L"/>
                   <geom class="col" type="mesh" mesh="ankle_L_col_0" contype="2" conaffinity="2"/>
-                  <site name="occ_ankle_L_0" type="box" group="5" size="0.01400 0.03133 0.03360" pos="-0.00000 -0.00000 -0.00000" quat="-0.252979 -0.660304 -0.252979 0.660304"/>
+                  <site name="occ_ankle_L_0" type="box" group="5" size="0.01400 0.03133 0.03360" pos="-0.00000 -0.00000 -0.00000" quat="-0.252978 -0.660304 -0.252978 0.660304"/>
                   <body name="foot_L" pos="0.000000 0.000000 0.000000">
                     <joint name="ankle_L_roll" type="hinge" axis="1 0 0" range="-0.34907 0.43633" armature="0.02448" frictionloss="0.4805"/>
                     <inertial pos="0.008068 -0.000460 -0.044060" mass="1.119864" fullinertia="0.00146929235 0.00506227707 0.00615735633 -7.57492577e-05 0.000188729557 -1.79070472e-06"/>
                     <geom class="vis" mesh="foot_L"/>
                     <geom class="col" type="mesh" mesh="foot_L_col_0" contype="2" conaffinity="2"/>
-                    <site name="occ_foot_L_0" type="box" group="5" size="0.04000 0.06886 0.13098" pos="0.03696 0.00209 -0.02000" quat="0.007077 0.707071 0.007077 -0.707071"/>
+                    <site name="occ_foot_L_0" type="box" group="5" size="0.04000 0.06886 0.13098" pos="0.03696 0.00209 -0.02000" quat="0.707071 -0.007084 0.707071 0.007084"/>
                   </body>
                 </body>
               </body>
@@ -544,10 +580,14 @@
           <geom class="col" type="cylinder" size="0.06244" fromto="-0.15014 -0.01500 0.14045 -0.06485 -0.01500 0.14024" contype="2" conaffinity="2"/>
           <geom class="col" type="mesh" mesh="hip_yaw_R_col_2" contype="2" conaffinity="2"/>
           <geom class="col" type="mesh" mesh="hip_yaw_R_col_3" contype="2" conaffinity="2"/>
-          <site name="occ_hip_yaw_R_0" type="box" group="5" size="0.07230 0.09800 0.12388" pos="-0.06200 -0.02374 0.08415" quat="0.027919 0.706559 0.706552 -0.027919"/>
-          <site name="occ_hip_yaw_R_1" type="cylinder" group="5" size="0.06244 0.04264" pos="-0.10750 -0.01500 0.14035" quat="0.499401 0.500599 0.500599 0.499401"/>
-          <site name="occ_hip_yaw_R_2" type="box" group="5" size="0.01650 0.02887 0.03857" pos="-0.16650 -0.02213 0.13357" quat="0.000000 -0.000000 0.400038 0.916499"/>
-          <site name="occ_hip_yaw_R_3" type="box" group="5" size="0.01097 0.01300 0.08095" pos="-0.17400 -0.05389 0.05782" quat="0.003926 0.707096 0.707096 -0.003926"/>
+          <site name="occ_hip_yaw_R_0" type="box" group="5" size="0.03400 0.05707 0.11236" pos="-0.12600 0.01984 0.06918" quat="0.000000 -0.000000 0.242988 0.970029"/>
+          <site name="occ_hip_yaw_R_1" type="box" group="5" size="0.03900 0.05192 0.09636" pos="-0.11237 -0.04975 0.12847" quat="0.175716 0.642999 0.729154 -0.154954"/>
+          <site name="occ_hip_yaw_R_2" type="box" group="5" size="0.02593 0.03597 0.07032" pos="-0.02286 -0.02560 0.08593" quat="0.645506 0.288656 -0.645506 0.288656"/>
+          <site name="occ_hip_yaw_R_3" type="cylinder" group="5" size="0.06244 0.04264" pos="-0.10750 -0.01500 0.14035" quat="0.499401 0.500599 0.500599 0.499401"/>
+          <site name="occ_hip_yaw_R_4" type="box" group="5" size="0.01650 0.02887 0.03857" pos="-0.16650 -0.02213 0.13357" quat="0.000000 -0.000000 0.400045 0.916496"/>
+          <site name="occ_hip_yaw_R_5" type="box" group="5" size="0.01094 0.01300 0.02203" pos="-0.17400 -0.05378 -0.00110" quat="-0.026434 -0.706613 0.706613 -0.026434"/>
+          <site name="occ_hip_yaw_R_6" type="box" group="5" size="0.01095 0.01300 0.02941" pos="-0.17400 -0.05426 0.10946" quat="0.706733 -0.022981 0.022981 0.706733"/>
+          <site name="occ_hip_yaw_R_7" type="box" group="5" size="0.00400 0.00800 0.02278" pos="-0.17200 -0.05398 0.05043" quat="0.000000 0.000000 0.999985 -0.005555"/>
           <body name="hip_roll_R" pos="0.000000 0.000000 0.000000">
             <joint name="hip_R_roll" type="hinge" axis="1 0 0" range="-0.78540 0.34907" armature="0.236515" frictionloss="0.7467"/>
             <inertial pos="-0.015910 0.008587 -0.000079" mass="4.446002" fullinertia="0.0108926314 0.0220582312 0.0184385563 -7.99315315e-05 -5.4877805e-05 -1.78124214e-05"/>
@@ -555,9 +595,10 @@
             <geom class="col" type="mesh" mesh="hip_roll_R_col_0" contype="2" conaffinity="2"/>
             <geom class="col" type="cylinder" size="0.08551" fromto="0.00000 0.04233 0.00052 0.00000 -0.04233 0.00043" contype="2" conaffinity="2"/>
             <geom class="col" type="mesh" mesh="hip_roll_R_col_2" contype="2" conaffinity="2"/>
-            <site name="occ_hip_roll_R_0" type="box" group="5" size="0.04013 0.08186 0.12853" pos="-0.04364 0.01813 -0.01672" quat="-0.400346 -0.582857 0.582857 0.400346"/>
-            <site name="occ_hip_roll_R_1" type="cylinder" group="5" size="0.08551 0.04233" pos="0.00000 0.00000 0.00047" quat="0.706767 0.707446 0.000000 0.000000"/>
-            <site name="occ_hip_roll_R_2" type="box" group="5" size="0.01100 0.02389 0.04535" pos="-0.17200 -0.02136 -0.00011" quat="0.000000 -0.000000 0.706131 0.708081"/>
+            <site name="occ_hip_roll_R_0" type="box" group="5" size="0.04013 0.06733 0.07002" pos="-0.11198 0.01813 -0.00021" quat="-0.500000 0.500000 0.500000 -0.500000"/>
+            <site name="occ_hip_roll_R_1" type="box" group="5" size="0.00800 0.06432 0.08191" pos="0.01749 0.05025 0.00071" quat="-0.012539 0.706996 -0.706996 0.012539"/>
+            <site name="occ_hip_roll_R_2" type="cylinder" group="5" size="0.08551 0.04233" pos="0.00000 0.00000 0.00047" quat="0.706767 0.707446 0.000000 0.000000"/>
+            <site name="occ_hip_roll_R_3" type="box" group="5" size="0.01100 0.02389 0.04535" pos="-0.17200 -0.02136 -0.00011" quat="0.000000 -0.000000 0.706132 0.708080"/>
             <body name="thigh_R" pos="0.000000 0.000000 0.000000">
               <joint name="hip_R_pitch" type="hinge" axis="0 1 0" range="-2.18166 0.52360" armature="0.0729807" frictionloss="0.2533"/>
               <inertial pos="0.002373 -0.006384 -0.205980" mass="6.067482" fullinertia="0.0549424578 0.0570329391 0.0197734466 0.00144776838 -0.000131769186 0.00809020606"/>
@@ -566,10 +607,13 @@
               <geom class="col" type="cylinder" size="0.08551" fromto="0.00043 0.03983 -0.18400 0.00052 -0.04483 -0.18400" contype="2" conaffinity="2"/>
               <geom class="col" type="mesh" mesh="thigh_R_col_2" contype="2" conaffinity="2"/>
               <geom class="col" type="mesh" mesh="thigh_R_col_3" contype="2" conaffinity="2"/>
-              <site name="occ_thigh_R_0" type="box" group="5" size="0.05202 0.08877 0.20643" pos="-0.00084 -0.01503 -0.17119" quat="0.095511 0.699116 0.701979 0.096643"/>
-              <site name="occ_thigh_R_1" type="cylinder" group="5" size="0.08551 0.04233" pos="0.00047 -0.00250 -0.18400" quat="0.707107 0.707107 0.000340 0.000340"/>
-              <site name="occ_thigh_R_2" type="box" group="5" size="0.00600 0.03999 0.06530" pos="-0.00081 0.04575 -0.20960" quat="-0.011045 -0.707021 0.707021 0.011045"/>
-              <site name="occ_thigh_R_3" type="box" group="5" size="0.01600 0.01791 0.09830" pos="-0.02813 0.05575 -0.33951" quat="-0.003762 -0.707097 0.707097 0.003762"/>
+              <site name="occ_thigh_R_0" type="box" group="5" size="0.05188 0.08908 0.10125" pos="0.01767 -0.01488 -0.27942" quat="0.705111 -0.053083 -0.053083 0.705111"/>
+              <site name="occ_thigh_R_1" type="box" group="5" size="0.01225 0.08610 0.11251" pos="-0.02455 -0.05450 -0.07966" quat="0.701210 -0.091131 -0.091131 0.701210"/>
+              <site name="occ_thigh_R_2" type="cylinder" group="5" size="0.08551 0.04233" pos="0.00047 -0.00250 -0.18400" quat="0.707107 0.707107 0.000340 0.000340"/>
+              <site name="occ_thigh_R_3" type="box" group="5" size="0.00600 0.03999 0.06530" pos="-0.00081 0.04575 -0.20960" quat="0.707020 0.011048 0.011048 0.707020"/>
+              <site name="occ_thigh_R_4" type="box" group="5" size="0.01600 0.01790 0.02958" pos="-0.02573 0.05575 -0.27069" quat="0.052858 0.705128 0.705128 0.052858"/>
+              <site name="occ_thigh_R_5" type="box" group="5" size="0.01600 0.01790 0.02974" pos="-0.02897 0.05575 -0.40808" quat="0.707107 -0.000000 0.000000 0.707107"/>
+              <site name="occ_thigh_R_6" type="box" group="5" size="0.00600 0.01100 0.03296" pos="-0.02821 0.06075 -0.33925" quat="0.707097 0.003765 0.003765 0.707097"/>
               <body name="calf_R" pos="0.000000 0.000000 -0.340000">
                 <joint name="knee_R" type="hinge" axis="0 1 0" range="0.00000 2.35619" armature="0.078936" frictionloss="0.2635"/>
                 <inertial pos="0.021062 -0.000131 -0.170800" mass="5.110780" fullinertia="0.0452065879 0.0476149998 0.00889345035 9.30770974e-06 -0.00113039503 0.000790569213"/>
@@ -582,26 +626,32 @@
                 <geom class="col" type="mesh" mesh="calf_R_col_5" contype="2" conaffinity="2"/>
                 <geom class="col" type="mesh" mesh="calf_R_col_6" contype="2" conaffinity="2"/>
                 <geom class="col" type="mesh" mesh="calf_R_col_7" contype="2" conaffinity="2"/>
-                <site name="occ_calf_R_0" type="box" group="5" size="0.00600 0.02800 0.06335" pos="-0.01711 0.04575 -0.03113" quat="0.684896 -0.175835 0.175835 -0.684896"/>
-                <site name="occ_calf_R_1" type="box" group="5" size="0.03750 0.05964 0.19684" pos="0.03112 -0.00250 -0.16656" quat="0.004860 0.707090 0.707090 0.004860"/>
+                <site name="occ_calf_R_0" type="box" group="5" size="0.00600 0.02800 0.06335" pos="-0.01711 0.04575 -0.03113" quat="0.684900 -0.175818 0.175818 -0.684900"/>
+                <site name="occ_calf_R_1" type="box" group="5" size="0.03750 0.05959 0.19685" pos="0.03143 -0.00250 -0.16666" quat="0.707097 -0.003714 -0.003714 0.707097"/>
                 <site name="occ_calf_R_2" type="cylinder" group="5" size="0.05411 0.02740" pos="0.03530 -0.00270 -0.13000" quat="0.707105 0.707105 0.001384 0.001384"/>
                 <site name="occ_calf_R_3" type="cylinder" group="5" size="0.05411 0.02740" pos="0.03530 0.00270 -0.24200" quat="0.707105 -0.707105 0.001384 -0.001384"/>
-                <site name="occ_calf_R_4" type="box" group="5" size="0.00750 0.02598 0.03672" pos="0.02418 -0.03750 -0.13125" quat="-0.470575 -0.527787 0.527787 0.470575"/>
-                <site name="occ_calf_R_5" type="box" group="5" size="0.00750 0.02597 0.03669" pos="0.02417 0.03750 -0.24051" quat="0.532905 0.464771 -0.464771 -0.532905"/>
-                <site name="occ_calf_R_6" type="box" group="5" size="0.01179 0.01373 0.13863" pos="-0.03026 -0.04963 -0.24326" quat="-0.106427 -0.497015 0.859447 0.054768"/>
-                <site name="occ_calf_R_7" type="box" group="5" size="0.01192 0.01298 0.09292" pos="-0.03512 0.04629 -0.29505" quat="0.689513 0.186652 0.155307 0.682358"/>
+                <site name="occ_calf_R_4" type="box" group="5" size="0.00750 0.02598 0.03672" pos="0.02418 -0.03750 -0.13125" quat="-0.470576 0.527786 0.527786 -0.470576"/>
+                <site name="occ_calf_R_5" type="box" group="5" size="0.00750 0.02597 0.03669" pos="0.02417 0.03750 -0.24051" quat="0.532906 -0.464770 -0.464770 0.532906"/>
+                <site name="occ_calf_R_6" type="box" group="5" size="0.01173 0.01175 0.04081" pos="-0.05577 -0.05199 -0.33777" quat="0.882097 -0.020872 0.113490 -0.456716"/>
+                <site name="occ_calf_R_7" type="box" group="5" size="0.00504 0.01293 0.03433" pos="-0.00415 -0.04906 -0.14215" quat="-0.051860 0.704624 0.705628 -0.053899"/>
+                <site name="occ_calf_R_8" type="box" group="5" size="0.00496 0.00500 0.02477" pos="-0.02204 -0.04935 -0.20576" quat="-0.006701 0.989994 0.070887 -0.121829"/>
+                <site name="occ_calf_R_9" type="box" group="5" size="0.00497 0.00499 0.02831" pos="-0.03661 -0.04958 -0.26412" quat="-0.121464 0.071104 0.989988 -0.010727"/>
+                <site name="occ_calf_R_10" type="box" group="5" size="0.00496 0.00500 0.01265" pos="-0.01374 0.04921 -0.25441" quat="0.011214 0.967785 -0.057124 -0.244955"/>
+                <site name="occ_calf_R_11" type="box" group="5" size="0.01176 0.01176 0.03778" pos="-0.05986 0.05072 -0.34420" quat="-0.033420 0.943656 0.168007 -0.283142"/>
+                <site name="occ_calf_R_12" type="box" group="5" size="0.00504 0.01294 0.01296" pos="0.00249 0.04900 -0.22437" quat="0.099729 -0.700102 0.700276 -0.097590"/>
+                <site name="occ_calf_R_13" type="box" group="5" size="0.00497 0.00499 0.01686" pos="-0.03179 0.04945 -0.28778" quat="-0.244617 0.069136 0.967047 -0.014264"/>
                 <body name="ankle_R" pos="0.000000 0.000000 -0.340000">
                   <joint name="ankle_R_pitch" type="hinge" axis="0 1 0" range="-0.87266 0.69813" armature="0.0279518" frictionloss="0.5134"/>
                   <inertial pos="-0.000000 -0.000651 0.000000" mass="0.407674" fullinertia="8.55039202e-05 0.000107105701 0.000150465076 -9.08380886e-22 -4.11569994e-20 2.11934894e-19"/>
                   <geom class="vis" mesh="ankle_R"/>
                   <geom class="col" type="mesh" mesh="ankle_R_col_0" contype="2" conaffinity="2"/>
-                  <site name="occ_ankle_R_0" type="box" group="5" size="0.01400 0.03133 0.03360" pos="-0.00000 -0.00000 -0.00000" quat="0.252979 -0.660304 0.252979 0.660304"/>
+                  <site name="occ_ankle_R_0" type="box" group="5" size="0.01400 0.03133 0.03360" pos="-0.00000 0.00000 -0.00000" quat="0.252978 -0.660304 0.252978 0.660304"/>
                   <body name="foot_R" pos="0.000000 0.000000 0.000000">
                     <joint name="ankle_R_roll" type="hinge" axis="1 0 0" range="-0.43633 0.34907" armature="0.02448" frictionloss="0.4805"/>
                     <inertial pos="0.008068 0.000460 -0.044060" mass="1.119864" fullinertia="0.00146929235 0.00506227707 0.00615735633 7.57492577e-05 0.000188729557 1.79070472e-06"/>
                     <geom class="vis" mesh="foot_R"/>
                     <geom class="col" type="mesh" mesh="foot_R_col_0" contype="2" conaffinity="2"/>
-                    <site name="occ_foot_R_0" type="box" group="5" size="0.04000 0.06886 0.13098" pos="0.03696 -0.00209 -0.02000" quat="0.007077 -0.707071 0.007077 0.707071"/>
+                    <site name="occ_foot_R_0" type="box" group="5" size="0.04000 0.06886 0.13098" pos="0.03696 -0.00209 -0.02000" quat="0.707071 0.007084 0.707071 -0.007084"/>
                   </body>
                 </body>
               </body>
