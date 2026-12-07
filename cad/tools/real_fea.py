@@ -2,7 +2,7 @@
 voxelised (trimesh), each voxel an 8-node linear hexahedron, assembled into one sparse
 stiffness and solved with conjugate gradients (scipy). Linear elastic, 7075-T6
 (E 71.7 GPa, nu 0.33). Supports = nodes in a region, fixed; loads = a force + a moment spread
-over the nodes of a region (each node takes F/n + M x r / sum r^2 about the region's centroid).
+over the nodes of a region (forces reproduce the specified resultant and moment about the region's centroid).
 
 Voxel stresses run a little low in thin bending (2-3 elements through a plate) and spike at
 the load / support nodes, so the reported figure is the 99.5th percentile of the element
@@ -123,10 +123,13 @@ class Model:
         for ids, F, M in loads:
             P = self.nodes[ids]
             r = P - P.mean(0)
-            r2 = (r ** 2).sum()
             f[ids] += np.asarray(F, float) / len(ids)
             if np.any(M):
-                f[ids] += np.cross(np.asarray(M, float), r) / r2 * 1.0
+                inertia = np.eye(3) * np.sum(r * r) - r.T @ r
+                couple = np.cross(np.linalg.solve(inertia, M), r)
+                if not np.allclose(np.cross(r, couple).sum(axis=0), M, atol=1e-6):
+                    raise ValueError("Load patch cannot carry the specified moment")
+                f[ids] += couple
         free = np.ones(3 * n, bool)
         free[(3 * np.asarray(fixed)[:, None] + np.arange(3)).ravel()] = False
         Kf = self.K[free][:, free]

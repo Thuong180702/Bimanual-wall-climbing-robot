@@ -1,0 +1,24 @@
+header,pin,net,remote,remote_pin_or_signal,wire_ACC015
+J1,1,V5,MB022 channel 1,1,brown
+J1,2,GND,MB022 channel 1,2,white
+J1,3,NC,MB022 channel 1,3,pink
+J1,4,NC,MB022 channel 1,4,grey
+J1,5,MA_P1,MB022 channel 1,5,red
+J1,6,MA_N1,MB022 channel 1,6,blue
+J1,7,SLO_P1,MB022 channel 1,7,green
+J1,8,SLO_N1,MB022 channel 1,8,yellow
+J2,1,V5,MB022 channel 2,1,brown
+J2,2,GND,MB022 channel 2,2,white
+J2,3,NC,MB022 channel 2,3,pink
+J2,4,NC,MB022 channel 2,4,grey
+J2,5,MA_P2,MB022 channel 2,5,red
+J2,6,MA_N2,MB022 channel 2,6,blue
+J2,7,SLO_P2,MB022 channel 2,7,green
+J2,8,SLO_N2,MB022 channel 2,8,yellow
+J3,1,V3P3,bench host,V3P3,
+J3,2,V5,bench host,V5,
+J3,3,GND,bench host,GND,
+J3,4,CLK1,bench host,CLK1,
+J3,5,DATA1,bench host,DATA1,
+J3,6,CLK2,bench host,CLK2,
+J3,7,DATA2,bench host,DATA2,

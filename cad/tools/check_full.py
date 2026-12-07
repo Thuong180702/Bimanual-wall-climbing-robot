@@ -641,9 +641,81 @@ REAL = os.path.join(ROOT, "urdf", "real", "scene.xml")
 LEG = ("hip_%s_yaw", "hip_%s_roll", "hip_%s_pitch", "knee_%s", "ankle_%s_pitch", "ankle_%s_roll")
 # the locked spec's ranges (deg, left leg; docs/superpowers/specs/2026-11-25-full-robot-locked-spec.md 3).
 # Ankle roll: the narrower toe-up range all the time (cad/tools/gen_real.py)
-REAL_RANGE = {"hip_L_yaw": (-45, 35), "hip_L_roll": (-20, 45), "hip_L_pitch": (-125, 30),
-              "knee_L": (0, 135), "ankle_L_pitch": (-50, 40), "ankle_L_roll": (-20, 25),
+REAL_RANGE = {"hip_L_yaw": (-45, 35), "hip_L_roll": (-20, 45), "hip_L_pitch": (-110, 30),
+              "knee_L": (0, 125), "ankle_L_pitch": (-50, 22), "ankle_L_roll": (-14, 14),
               "waist_yaw": (-45, 45)}
+
+
+def check_real_ankle():
+    """Sweep the assembled CAD branch and compare its travel to the real scene and controls."""
+    import mujoco, numpy as np
+    sys.path.insert(0, os.path.join(ROOT, "cad", "src"))
+    from real import calf as K
+    model = mujoco.MjModel.from_xml_path(REAL)
+    for side in "LR":
+        for axis, limits in (("pitch", K.PITCH_RANGE), ("roll", K.ROLL_RANGE)):
+            name = f"ankle_{side}_{axis}"
+            assert np.allclose(np.degrees(model.joint(name).range), limits, atol=0.001), name
+            assert np.array_equal(model.actuator("act_" + name).ctrlrange, model.joint(name).range), name
+            peak = K.JOINT_TORQUE_LIMIT["ankle_" + axis]
+            assert np.array_equal(model.actuator("act_" + name).forcerange, [-peak, peak]), name
+    worst_angle = 90.0
+    lever_min = dict(U=K.RC, L=K.RC)
+    max_force = max_inverse = 0.0
+    step = 0.125
+    limits = [K.JOINT_TORQUE_LIMIT["ankle_" + axis] for axis in ("pitch", "roll")]
+    for p in np.arange(K.PITCH_RANGE[0], K.PITCH_RANGE[1] + step, step):
+        for r in np.arange(K.ROLL_RANGE[0], K.ROLL_RANGE[1] + step, step):
+            cranks = K.ankle_cranks(p, r, steps=1)
+            arms = K.ankle_moment_arms(p, cranks)
+            for k, (_, A, B) in cranks.items():
+                M, y, _, _ = K.PINS[k]
+                c = np.asarray(A) - (M[0], y, M[1])
+                rod = np.asarray(B) - A
+                assert abs(np.linalg.norm(c) - K.RC) < 1e-8 and abs(np.linalg.norm(rod) - K.LROD[k]) < 1e-8, (k, p, r)
+                worst_angle = min(worst_angle, math.degrees(math.acos(abs(c @ rod) / K.RC / K.LROD[k])))
+                lever_min[k] = min(lever_min[k], 1000 * abs(arms[k][2]))
+            # Joint moments = H @ [upper rod force, lower rod force]. Row sums of
+            # |inv(H)| times limits give maxima over ALL simultaneous torque signs.
+            H = np.array([arms[k][:2] for k in "UL"]).T
+            inverse = abs(np.linalg.inv(H))
+            max_inverse = max(max_inverse, inverse.sum(axis=1).max())
+            max_force = max(max_force, (inverse @ limits).max())
+    assert worst_angle > 25, worst_angle
+
+    # Cover the spaces between grid nodes. Travel in either angle is at most delta
+    # along a straight path from the nearest node. All distances below are mm.
+    delta = math.radians(step / 2)
+    moment_errors = []
+    for k, (_, _, _, foot) in K.PINS.items():
+        v = np.array(foot) - (K.AK[0], 0, K.AK[1])
+        radius = np.linalg.norm(v)
+        foot_travel = (radius + np.linalg.norm(v[1:])) * delta
+        # Closure differentiated along the rod gives |dtheta| <= |dB| / effective
+        # lever. Bootstrap a 15 mm lower bound: the lever cannot fall that far.
+        crank_travel = K.RC * foot_travel / 15
+        direction_change = (foot_travel + crank_travel) / K.LROD[k]
+        assert lever_min[k] - (crank_travel + K.RC * direction_change) > 15
+        # Moment arm = axis dot (foot_offset cross rod_unit). Roll's axis turns
+        # by at most delta; applying the same error bound to pitch is conservative.
+        moment_errors.append((foot_travel + radius * (direction_change + delta)) / 1000)
+    # H = H_grid + E. Each row of E has one entry per rod. The inverse
+    # perturbation bound covers every intermediate pose while inv(H_grid) E < 1.
+    relative_error = max_inverse * sum(moment_errors)
+    assert relative_error < 1
+    force_bound = max_force / (1 - relative_error)
+    assert force_bound <= K.ROD_FORCE_LIMIT, force_bound
+    assert force_bound * K.RC / 1000 <= K.CRANK_TORQUE_LIMIT
+    for roll in (-14, 0, 14):
+        try:
+            K.ankle_cranks(40, roll, steps=1)
+        except ValueError:
+            continue
+        raise AssertionError(f"former unreachable pose (40, {roll}) accepted")
+    print(f"real ankle: minimum crank/rod angle {worst_angle:.2f} deg on {step}-degree grid; "
+          f"rod force at simultaneous {limits} N.m <= {max_force:.0f} N sampled, "
+          f"<= {force_bound:.0f} N over the continuous box; crank torque <= {force_bound * K.RC / 1000:.1f} N.m")
+
 
 
 def check_real():
@@ -667,7 +739,10 @@ def check_real():
         os.remove(tmp)
     v2 = mujoco.MjModel.from_xml_path(os.path.join(ROOT, "urdf", "scene.xml"))
     mass = float(m.body_subtreemass[m.body("base_link").id])
-    assert 100.0 <= mass <= 103.5, mass
+    # Revised hook, central anchor beam, finger latch + ratchet; compact power (2026-12-06: the rear power shelf
+    # and the pack's fuse panel gone, one distribution board in the chest, a 16 mm E-stop): 120.93 -> 116.09;
+    # the anchor beam lowered and rounded into the carry handle: 116.01
+    assert abs(mass - 116.0141) < 0.05, mass
     acts = [m.actuator(i).name for i in range(m.nu)]
     assert m.nu == 29 and acts[:17] == [v2.actuator(i).name for i in range(17)], acts
     assert acts[17:] == ["act_" + j % s for s in "LR" for j in LEG], acts[17:]
@@ -690,11 +765,15 @@ def check_real():
             rj = j.replace("_L", "_R")
             flip = abs(m.jnt_axis[m.joint(rj).id][1]) < 0.5        # x or z axis: mirrored range
             assert deg(rj) == ((-hi, -lo) if flip else (lo, hi)), (rj, deg(rj))
-    for i in range(1, 17):                                       # the arms keep v2's ranges
+    for i in range(1, 17):                                       # the arms keep v2's ranges but the elbow's
         j = v2.joint(v2.actuator_trnid[i][0]).name
+        if j.startswith("elbow"):                                # -100 .. 0 (2026-12-01 sweep, layout C, cad/tools/gen_real.py)
+            assert deg(j) == (-100, 0), (j, deg(j))
+            continue
         assert np.allclose(m.jnt_range[m.joint(j).id], v2.jnt_range[v2.joint(j).id]), j
     d = mujoco.MjData(m)
-    mujoco.mj_resetDataKeyframe(m, d, m.key("hang_on_rung").id)
+    key = m.key("hang_with_pad").id      # the pad's own settle (urdf/_gen_keyframe.py); hang_on_rung is the bare hook's
+    mujoco.mj_resetDataKeyframe(m, d, key)
     for s in "LR":
         assert abs(d.qpos[m.joint("hip_%s_pitch" % s).qposadr[0]] - math.radians(30)) < 0.05, s
     world = [g for g in range(m.ngeom) if m.geom_bodyid[g] == 0 and m.geom_contype[g]]
@@ -704,7 +783,7 @@ def check_real():
     p0 = d.body("base_link").xpos.copy()
     gap = 1.0
     for _ in range(1000):                                        # 2 s
-        d.ctrl[:] = m.key("hang_on_rung").ctrl
+        d.ctrl[:] = m.key_ctrl[key]
         mujoco.mj_step(m, d)
     for g in legs:
         for w in world:
@@ -726,8 +805,13 @@ def check_real_arms():
     worst = 9.0
     for j, (nb, ne, pk) in sorted(res.items()):
         worst = min(worst, pk / max(ne, 1e-9))
-        print("  %-22s need %6.1f box %6.1f env  peak %5.0f  %4.2fx / %4.2fx%s" % (
-            j, nb, ne, pk, pk / max(nb, 1e-9), pk / max(ne, 1e-9), "  <-- under 1.3x env" if pk / max(ne, 1e-9) < 1.3 else ""))
+        notes = []
+        if nb > pk:
+            notes.append("full joint box exceeds peak")
+        if pk / max(ne, 1e-9) < 1.3:
+            notes.append("under 1.3x in climbing envelope")
+        print("  %-22s need %6.1f box %6.1f env  peak %5.0f  %.3fx / %.3fx %s" % (
+            j, nb, ne, pk, pk / max(nb, 1e-9), pk / max(ne, 1e-9), ", ".join(notes)))
     assert worst >= 1.0, worst
     print("real arms: worst climbing-envelope margin %.2fx" % worst)
 

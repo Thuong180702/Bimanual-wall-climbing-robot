@@ -103,6 +103,7 @@ def _row_lines():
     from .mjx_scene import ARM
     from .climb_task import ClimbTask
     lines = {f'{l}_{s}': [] for l in ARM for s in 'LR'}
+    lines.update(torso_upper=[], base_link=[])          # their edge rods (rl.mjx_scene._rods)
     os.makedirs(OUT, exist_ok=True)
     for dz, seed in ROWS:
         spec = dict(LESSONS[1], title=f'lesson 1 with a row {dz} m under the hang',
@@ -133,19 +134,23 @@ def _row_lines():
 
 
 def fit():
-    from .mjx_scene import _full, _arm
+    from .mjx_scene import _full, _arm, _rods
     m = _full()
     out = {}
     for body, ls in _row_lines().items():
         P, planes = _geometry(m, body)
         C, A = (np.array([x[i] for x in ls]) for i in (0, 1))
         near = np.where(_inside(planes, C, A), -0.005, _gap_points(P, C, A)) < 0.08
+        if not near.any():                  # no row came near it (the pelvis): left as it was drawn
+            print(f"{body:>14}: no row line near it, not fitted")
+            continue
         c2, a2 = _random_lines(P, max(500, int(near.sum()) // 2), np.random.default_rng(0))
         C, A = np.r_[C[near], c2], np.r_[A[near], a2]
         w = np.r_[np.ones(near.sum()), np.full(len(c2), 0.3)]
         inside = _inside(planes, C, A)
         gt = np.where(inside, -0.005, _gap_points(P, C, A))
-        caps = _arm(m, body, fitted=False)
+        caps = (_rods(m, body, fitted=False) if body in ('torso_upper', 'base_link')
+                else _arm(m, body, fitted=False))
         x0 = []
         for c, ax, r, h in caps:
             x0 += list(c - ax * h) + list(c + ax * h) + [r]

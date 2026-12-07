@@ -42,17 +42,19 @@ WALL_SIDE = '    <geom name="wall_side"  type="box" material="wall" pos="0.125 -
 # rung. With no wall there it swings +-0.13 m. Pitched about the rung by -6.4 deg the
 # keyframe's centre of mass is under it, and the arms then sag; -7.5 deg is the stillest
 # free hang measured (26 mm of sway over 3 s, against 44 mm at -6.4 and 260 unpitched).
-# The real robot (urdf/real, the 729 mm arm of 2026-11-27) hangs its centre of mass 11.1 deg behind
-# the rung; pitched that far it sways 1.4 mm in 3 s (6.5 at -10.9, 5.0 at -11.2, 17.8 at the 770 mm
-# arm's -10.6).
-FREE_PITCH = np.radians({'v2': -7.5, 'real': -11.1}[ROBOT])
+# The real robot (urdf/real, 116.09 kg: the compact power layout of 2026-12-06, no rear shelf) hangs
+# its centre of mass 12.95 deg behind the rung; pitched -12.9 deg it sways 1.1 mm in 3 s (1.3 at
+# -12.95, 2.3 at -12.85, 24 at the 120.93 kg layout's -13.6).
+FREE_PITCH = np.radians({'v2': -7.5, 'real': -12.9}[ROBOT])
 START_RUNG = np.array([0.44, 0.0, 1.00])     # the start rung's axis passes through here, along y
 
 
 def hang_qpos(pitch=0.0):
     """scene.xml's keyframe qpos, the whole robot turned `pitch` rad about the start rung's
     axis (+y): the hooks stay on the rung, the body swings round it"""
-    q = np.array(re.search(r'<key name="hang_on_rung"\s+qpos="([^"]+)"', open(SCENE).read())
+    scene = open(SCENE).read()
+    key = "hang_with_pad" if 'name="hang_with_pad"' in scene else "hang_on_rung"
+    q = np.array(re.search(rf'<key name="{key}"\s+qpos="([^"]+)"', scene)
                  .group(1).split(), float)
     if pitch:
         c, s = np.cos(pitch), np.sin(pitch)
@@ -108,6 +110,14 @@ PAD = [
      'pos="0.02600 0.00000 -0.10400" priority="1" friction="%.1f 0.02 0.001" '
      'solref="0.005 1" solimp="0.9 0.99 0.001 0.5 2"/>' % PAD_FRICTION),
 ]
+
+if ROBOT == "real":
+    def shoe_geometry(line):
+        return (line.replace("0.00600 0.03250 0.05500", "0.00700 0.03250 0.05600")
+                    .replace("0.00000 0.00000 -0.05500", "-0.00100 0.00000 -0.05600")
+                    .replace("0.02000 0.03250 0.00600", "0.02000 0.03250 0.00700")
+                    .replace("0.02600 0.00000 -0.10400", "0.02600 0.00000 -0.10500"))
+    PAD = [(shoe_geometry(old), shoe_geometry(new)) for old,new in PAD]
 
 
 def _ry(name, y0, y1, z, x=0.44):
@@ -306,8 +316,8 @@ def scene_xml(spec, model, stamp=''):
     _, tail = rest.split('    <!-- ===== robot ===== -->')
     mid = '\n'.join([f'    <!-- {spec["title"]} -->'] + spec['walls'] + spec['rungs'])
     xml = head + mid + '\n\n    <!-- ===== robot ===== -->' + tail
-    if spec.get('pitch'):
-        q = ' '.join(f'{v:.6f}' for v in hang_qpos(spec['pitch']))
+    if spec.get('pitch') or 'name="hang_with_pad"' in xml:
+        q = ' '.join(f'{v:.6f}' for v in hang_qpos(spec.get('pitch', 0.0)))
         xml = re.sub(r'(<key name="hang_on_rung"\s+qpos=")[^"]+', lambda m: m.group(1) + q, xml)
     return xml
 

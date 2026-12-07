@@ -116,6 +116,20 @@ if __name__ == "__main__":
                '  </keyframe>\n'
                % (" ".join("%.6f" % v for v in q0),
                   " ".join("%.6f" % v for v in ctrl)))
+        if OUT_DIR == "urdf/real":
+            # Store a separate equilibrium for the bare CAD hook and the lesson grip pad.
+            lesson_key = key.replace('name="hang_on_rung"', 'name="hang_with_pad"')
+            m = mujoco.MjModel.from_xml_path(XML)
+            d = mujoco.MjData(m)
+            place()
+            hold(35.0, ctrl)
+            bare = d.qpos.copy()
+            bare[1] = 0.0
+            key = key.replace(" ".join("%.6f" % v for v in q0),
+                              " ".join("%.6f" % v for v in bare))
+            import re
+            key = key.replace("  </keyframe>", re.search(r"    <key name=.*?/>", lesson_key, re.S)[0]
+                              + "\n  </keyframe>")
         s = open(XML).read()
         import re
         s = re.sub(r"  <keyframe>.*?</keyframe>\n", "", s, flags=re.S)

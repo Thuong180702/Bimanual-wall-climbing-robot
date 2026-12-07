@@ -1,0 +1,26 @@
+item,qty_per_robot,interface,specification,release_note
+Chassis DIN rail,1,power chassis DIN rail,TH35-7.5 steel x 66 mm; holes 56 mm apart,cut from plain rail
+Pack DIN rail,1,power pack DIN rail,TH35-7.5 steel x 48 mm; holes 38 mm apart,cut from plain rail
+Phoenix Contact 3022276,4,2 per DIN rail,CLIPFIX 35-5,one each end of the holder group
+Rail fixing screws,4,2 per DIN rail,ISO 7380-1 M3x5,low head; rail 1 mm plus 4 mm engagement
+Contactor fixing screws,2,GX12BA to shelf,M5x30 with 1 mm washer,24.2 mm mounting grip plus 4.8 mm engagement
+Shunt fixing screws,2,8255 to shelf,M4 with 4-5 mm engagement,select 20 mm with washer if the mounting land measures 14.5 mm
+MIDI fixing screws,8,4x 04980900S to branch shelf,M3 with 3-4 mm engagement,check screw length against floor on delivered S variant
+Pack Class T fixing screws,4,5007100 to external doubler,M6 with 5 mm engagement,max insertion 5 mm into 6 mm blind bore
+Branch tier fixing screws,4,lower shelf into integral pillars,ISO 10642 M4x12,flush heads on underside and 8 mm engagement
+Cradle replacement frame screws,4,backplate M4 positions z300 and z350,ISO 4762 M4x16,replace four shorter frame screws; verify 8 mm usable tapped depth
+Upper shelf replacement frame screws,4,backplate M4 positions z450 and z480,ISO 4762 M4x16,replace four shorter frame screws; verify 8 mm usable tapped depth
+Pack keeper fixing screws,2,through cradle into removable crossbar,ISO 4762 M4x12,8 mm engagement
+Guard cover screws,4,side tabs on lower shelf,M4x6 low head,2 mm skin and 4 mm tab
+Anchor antirotation dowel,2,anchor dowel L and R,ISO 8734 5x18,ream for chosen press fit in beam and sliding fit in ear; head overlaps outer pin end
+Anchor retainer,2,anchor retainer L and R,custom steel M16x2; shoulder 16x11; engagement 20 mm; socket 10 AF x 5 mm,agree material and locking procedure before proof load
+Safety relay,1,power safety relay Pilz 774326,Pilz PNOZ X5 12 VDC 2n/o,0.210 kg; inside separate gasketed cabinet
+Safety relay DIN rail,1,power relay DIN rail,TH35-7.5 steel x 34.5 mm two holes 24.5 mm apart,vertical; fasten before snapping on device
+Safety relay end stops,2,Pilz relay on vertical rail,Phoenix Contact CLIPFIX 35-5 3022276,additional to four fuse rail stops
+Safety relay rail screws,2,internal rail into cabinet back wall,ISO 7380-1 M3x5,captive in 4 mm blind tapped region
+Safety relay box fixing screws,4,back plate into four cabinet bosses,M4x10 low head max height 3 mm,6 mm thread engagement; service with pack removed
+Safety relay lid screws and seals,4,case lid to blind bosses,M3x8 with bonded sealing washers,keep lid screw penetrations sealed
+Safety relay lid gasket,1,power relay cabinet gasket,closed 1.5 mm EPDM cord approx 503.6 mm centreline,custom moulded or vulcanised loop; 1.1 mm installed height
+Safety relay cable glands and locknuts,2,16.3 mm holes on cabinet side,LAPP SKINTOP ST-M 53111010 plus M16 locknuts and panel seals,for circular jacket OD 4-10 mm; verify actual cables
+Emergency-stop operator,1,upper rear guard at y44 z523,Schneider XB5AS542 plus ZBE102 contact,2 NC side by side; verify selected actuator/contact-block compatibility and supplier availability
+Manual reset operator,1,lower rear guard at y44 z465,Schneider XB5AA31 1 NO,distinct from original power start

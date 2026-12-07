@@ -16,28 +16,21 @@ def leg(pitch=0.0, knee=0.0, ap=0.0, ar=0.0):
         s = loc * shape
         s.color = color
         kids.append(s)
-    acts = H.actuators()
-    for a in acts.values():
-        add(a, ACT)
-    q = H.roll_linkage(0.0)
-    hr, hpins = H.roll_rod(q[1], q[2])
-    for p in (H.yaw_link(), H.roll_yoke(), H.roll_crank(), H.roll_lever(), hr):
-        add(p, AL)
-    add(hpins, STEEL)
+    # (2026-12-01, the 0.85 redraw) direct drives: the yaw A8112, then each A10020-P2-24 cartridge with its RB7013
+    from real import pelvis as P
+    add(H.actuators()["yaw A8112"], ACT)
+    add(bd.Pos(H.XY, 0, H.YB_Z0 + H.YB[2] / 2) * (bd.Cylinder(H.YB[1], H.YB[2]) - bd.Cylinder(H.YB[0], H.YB[2])), ACT)   # the yaw bearing
     th = T.about_y(pitch)                                     # thigh frame -> leg frame
-    psi0 = T.knee_linkage(0.0)[0]
-    psi, A, B = T.knee_linkage(knee)
-    krod, kst = T.knee_rod(A, B)
-    add(T.actuator(), ACT, th)
-    for p in (T.thigh(), T.about_y(psi - psi0, T.ZK) * T.knee_crank(), krod):
-        add(p, AL, th)
-    add(kst, STEEL, th)
+    for body, parts in P.leg_parts().items():
+        for n, p in parts.items():
+            add(p, ACT if ("act" in n or "RB7013" in n) else AL, th if body == "pitch" else bd.Location())
     cf = th * T.about_y(knee, T.ZKN) * bd.Pos(0, 0, T.ZKN)     # calf frame -> leg frame
-    add(T.knee_lever(), AL, th * T.about_y(knee, T.ZKN))
     for a in K.actuators().values():                 # envelopes, as every other actuator (the vendor STEP keeps its own paint)
         add(a, ACT, cf)
     cr = K.ankle_cranks(ap, ar)
     add(K.calf(), AL, cf)
+    for k in "UL":
+        add(K.ankle_support(k), AL, cf)
     for k, part, M in (("U", K.crank("U"), K.MU), ("L", K.crank("L"), K.ML)):
         add(bd.Pos(M[0], 0, M[1]) * bd.Rot(0, cr[k][0], 0) * bd.Pos(-M[0], 0, -M[1]) * part, AL, cf)
         add(K.rod(cr[k][1], cr[k][2]), STEEL, cf)

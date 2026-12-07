@@ -5,6 +5,11 @@ All thresholds here were measured on this model, not guessed - see README.
 """
 import numpy as np, mujoco
 
+if __package__:
+    from .leg_guard import ModelLegGuard
+else:
+    from leg_guard import ModelLegGuard
+
 # --- measured on this model -------------------------------------------------
 GRIP_BAND = (np.radians(-40), np.radians(-10))   # finger angle where pull-off > 1200 N
 GRIP_SET  = np.radians(-25)                      # recommended hold-on setpoint
@@ -35,6 +40,7 @@ class ClimbingEnv:
             spec.compiler.discardvisual = True
             self.model = spec.compile()
         self.data = mujoco.MjData(self.model)
+        self.leg_guard = ModelLegGuard(self.model)
         self.fall_z, self.free_fall_s = fall_z, free_fall_s
         # What counts as "still attached to the wall", for the `released` timer only.
         # Defaults to `latched`, which is what the classical controller wants. But
@@ -130,8 +136,8 @@ class ClimbingEnv:
         return self.data
 
     def step(self, ctrl=None):
-        if ctrl is not None:
-            self.data.ctrl[:] = ctrl
+        target = self.data.ctrl if ctrl is None else np.asarray(ctrl)
+        self.data.ctrl[:] = self.leg_guard.command(np, self.data.qpos, target)
         mujoco.mj_step(self.model, self.data)
         held = self.held_fn()
         self._no_grip_t = 0.0 if held else self._no_grip_t + self.model.opt.timestep

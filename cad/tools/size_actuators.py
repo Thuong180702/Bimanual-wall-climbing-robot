@@ -48,13 +48,16 @@ JOINTS = {
     "wrist_flexion":      (2, 92.2 / 63.85, 1.3, 10.4 / 63.85, 1.5 * 2.13, 1),
     "wrist_deviation":    (2, 92.8 / 63.85, 1.3, 1.0 / 63.85, 1.5 * 2.13, 1),
     "finger":             (2, 35.5 / 63.85, 1.3, 7.9 / 63.85, 1.5 * 2.20, 1),
-    # legs (each x2): running at 5 m/s + jumping
-    "hip_pitch":          (2, 2.95, 1.25, 0.4 * 2.95, 12.0, 1),
-    "hip_roll":           (2, 3.50, 1.25, 0.4 * 3.50, 6.0, 1),
-    "hip_yaw":            (2, 0.70, 1.25, 0.4 * 0.70, 6.0, 1),
-    "knee":               (2, 3.52, 1.25, 0.4 * 3.52, 12.0, 1),
+    # legs (each x2): jogging at 3.5 m/s + jumping (user ruling 2026-11-30, was 5.02 m/s): Schache et al. 2011
+    # Table 1 at 3.50 m/s -- hip extension 2.02, knee extension 3.12, ankle plantarflexion 2.94 N.m/kg; hip roll
+    # and yaw scaled from the 5 m/s values by the paper's hip abduction (2.00 / 2.42) and internal rotation
+    # (0.49 / 0.56) ratios; speeds x 3.50 / 5.02
+    "hip_pitch":          (2, 2.02, 1.25, 0.4 * 2.02, 12.0 * 0.70, 1),
+    "hip_roll":           (2, 3.50 * 2.00 / 2.42, 1.25, 0.4 * 3.50 * 2.00 / 2.42, 6.0, 1),
+    "hip_yaw":            (2, 0.70 * 0.49 / 0.56, 1.25, 0.4 * 0.70 * 0.49 / 0.56, 6.0, 1),
+    "knee":               (2, 3.12, 1.25, 0.4 * 3.12, 12.0 * 0.70, 1),
     # the ankle: two actuators through rods, pitch from both (85 % of the ideal over range)
-    "ankle":              (2, 3.55 / 0.85, 1.25, 0.4 * 3.55 / 0.85, 15.0, 2),
+    "ankle":              (2, 2.94 / 0.85, 1.25, 0.4 * 2.94 / 0.85, 15.0 * 0.70, 2),
 }
 WAIST = 0.75                       # AK60-39, kept (waist check passes at 8.5x)
 S = 0.25                           # brackets/links per kg of limb actuator

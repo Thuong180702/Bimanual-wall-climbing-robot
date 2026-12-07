@@ -82,7 +82,12 @@ def perturb(task, cond):
         m.body_mass[:] *= cond['mass']
         m.body_inertia[:] *= cond['mass']
     if 'torque' in cond:
-        m.actuator_forcerange[:] *= cond['torque']
+        factor = np.full(m.nu, cond['torque'], dtype=float)
+        if ct.ROBOT == 'real':
+            for i in range(m.nu):
+                if m.actuator(i).name.startswith('act_ankle_'):
+                    factor[i] = min(factor[i], 1.0)  # structural rod limit also applies to stronger-motor tests
+        m.actuator_forcerange[:] *= factor[:, None]
         m.jnt_actfrcrange[:] *= cond['torque']
     if 'friction' in cond:
         m.geom_friction[:, 0] *= cond['friction']   # the full robot's contacts mix these...

@@ -1266,6 +1266,9 @@ def self_check():
 def _ablation_test():
     """--ablate's start draws (frontier, uniform, rfcl), its switches, and a specialist's walls"""
     ref = rsi.load()
+    if ref is None:                    # a robot with no climbs yet (ROBOT=real before rl.plan all)
+        print("ablation test: no reference climbs for this robot, skipped")
+        return
     ok = rsi.allowed(ref, W.last_levels())
     sc = ref['start_climb']
     c0 = sc[ok[0]]

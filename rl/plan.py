@@ -52,7 +52,7 @@ HILL_TOL = 0.01
 TURN_X = 0.7
 OPEN, SHUT = 0.349, np.radians(-25)
 S = 0.0375                    # rl.walls.SEAT: a goal's closest to a rung end
-from .walls import HY            # |y| of each hook at the hang: v2's 0.157, the real robot's 0.223
+from .walls import HY            # |y| of each hook at the hang: v2's 0.157, the real robot's 0.208
 
 # phase: (hand, rung slot, y band lo, hi, mode, T s, keyframes, hold s[, keep the order])
 def _step(rung, L=(0.10, 0.25), R=(-0.25, -0.05), over=(5.0, 5), last=(5.0, 5), seat=2.0):
@@ -293,8 +293,14 @@ def rollout(theta, job, record=False, seed=None):
             a = (ctrl - was) / ACT_SCALE + G['opts']['noise'] * rng.standard_normal(len(ctrl))
             ctrl = was + ACT_SCALE * np.clip(a, -1.0, 1.0)
         ctrl = np.clip(ctrl, lo, hi)
-        d.ctrl[:] = ctrl
-        mujoco.mj_step(m, d, SUB)
+        if len(t.env.leg_guard.indices):
+            for _ in range(SUB):
+                d.ctrl[:] = t.env.leg_guard.command(np, d.qpos, ctrl)
+                mujoco.mj_step(m, d)
+            ctrl = d.ctrl.copy()
+        else:
+            d.ctrl[:] = ctrl
+            mujoco.mj_step(m, d, SUB)
         if record:
             log.append(ctrl.copy())
         if not np.all(np.isfinite(d.qpos)):
@@ -413,6 +419,7 @@ def search(plan, seed, iters, workers, opts):
 def fixture(chain_path, name):
     chain = pickle.load(open(chain_path, 'rb'))
     ctrl = np.concatenate([np.asarray(p['ctrl_log']) for p in chain['phases']])
+    os.makedirs(FIXTURES, exist_ok=True)
     out = os.path.join(FIXTURES, name + '.npz')
     np.savez_compressed(out, ctrl0=np.asarray(chain['ctrl0']), ctrl=ctrl, plan=chain['plan'],
                         hill=max(p['hill'] for p in chain['phases']))
@@ -489,9 +496,156 @@ def record(run, f, h, side, name, rows=1, tries=32, seed=0, hide_below=False):
         print(f"record: -> {out}, {won[i]} steps ({won[i] * 0.04:.1f} s)")
 
 
+# --- every climb of rl.rsi.REFS for families 3-6, searched for a robot with none yet --------
+# (plan, the chain that warm-starts it, its fixture, (its mirror, the plan searched if the mirror
+# fails)). Every search --hill 2: rl.rsi refuses a climb up more than HILL_MAX of live potential.
+# Family 7 has no plan (v2's were recorded from a policy): it learns from the hang, then `record`.
+CAMPAIGN = [
+    ('f3r20', None, 'climb_f3_s20', None), ('f3r25', 'f3r20', 'climb_f3_s25', None),
+    ('f3r30', 'f3r25', 'climb_f3_s30', None),
+    ('f3x2r20', 'f3r20', 'climb_f3x2_s20', None), ('f3x2r25', 'f3r25', 'climb_f3x2_s25', None),
+    ('f3x2r35', None, 'climb_f3x2_s35', None), ('f3x2r40', 'f3x2r35', 'climb_f3x2_s40', None),
+    ('f4r20', None, 'climb_f4_r20', None), ('f4r30', 'f4r20', 'climb_f4_r30', None),
+    ('f4r40', 'f4r30', 'climb_f4_r40', None), ('f4x2r40', 'f4r40', 'climb_f4x2_r40', None),
+    ('f5d30', None, 'climb_f5_d30', ('climb_f5m_d30', 'f5md30')),
+    ('f6r30', None, 'climb_f6_r30', ('climb_f6m_r30', 'f6mr30')),
+    ('f6r40', 'f6r30', 'climb_f6_r40', ('climb_f6m_r40', 'f6mr40')),
+]
+
+
+def _solved(path):
+    """a chain of every phase of its plan, each under the 0.05 the search stops at, newer than the
+    robot (a chain from before urdf/real was regenerated is not this robot's)"""
+    from . import SCENE
+    if not os.path.exists(path) or os.path.getmtime(path) < os.path.getmtime(SCENE):
+        return None
+    c = pickle.load(open(path, 'rb'))
+    ph = c['phases']
+    return c if len(ph) == len(PLANS[c['plan']][4]) and max(p['objective'] for p in ph) <= 0.05 else None
+
+
+def _replays(name, plan):
+    """rl/fixtures/<robot>/<name>.npz climbs its wall through ClimbTask.step, as rl.rsi builds it"""
+    from .rsi import replay, ref_wall, HILL_MAX
+    f, h, side, rows, _ = PLANS[plan]
+    try:
+        _, won, hill = replay(ref_wall(f, h, side, rows), os.path.join(FIXTURES, name + '.npz'))
+    except AssertionError as e:
+        return f"fails on replay: {e}"
+    return None if hill <= HILL_MAX else f"climbs {hill * 1000:.0f} mm of live potential (HILL_MAX {HILL_MAX * 1000:.0f})"
+
+
+def campaign(seeds, iters, workers, cores, dry=False):
+    """CAMPAIGN on `cores`: each plan `seeds` times (--workers each), a plan only once the chain it
+    starts from is found; of a plan's solved chains, the lowest hill whose fixture replays is kept.
+    A chain already solved on this robot is not searched again (a stopped campaign carries on).
+    Then rl.rsi builds the table. Logs: out/plan_<robot>/<plan>_s<seed>.log"""
+    import subprocess, threading
+    from concurrent.futures import ThreadPoolExecutor
+    # each search's workers: its share of the cores among the plans running (all a plan's seeds), at
+    # most `workers`, a divisor of cem's population (no worker idles an iteration); fewer plans run
+    # at the end of the chains, so each gets more
+    lock, free = threading.Condition(), [cores]
+    live = {p for p, after, *_ in CAMPAIGN if after is None}
+    div = [k for k in range(1, 121) if 120 % k == 0]
+    os.makedirs(OUT, exist_ok=True)
+    env = dict(os.environ, OMP_NUM_THREADS='1', OPENBLAS_NUM_THREADS='1', MKL_NUM_THREADS='1')
+    say = lambda *a: print(f"[plan all {time.strftime('%F %T')}]", *a, flush=True)
+    say(f"{len(CAMPAIGN)} plans x {seeds} seeds, {iters} iterations, on {cores} cores (at most {workers} "
+        f"workers a search); chains in {OUT}, fixtures in {FIXTURES}")
+
+    def one(plan, seed, init):
+        path = os.path.join(OUT, f"{plan}_s{seed}.pkl")
+        if _solved(path):
+            return path
+        with lock:
+            lock.wait_for(lambda: free[0] >= min(2, cores))
+            w = max(k for k in div if k <= max(2, min(workers, cores // max(1, len(live) * seeds), free[0])))
+            free[0] -= w
+        cmd = [sys.executable, '-m', 'rl.plan', 'search', plan, '--seed', str(seed), '--iters', str(iters),
+               '--workers', str(w), '--hill', '2', *(['--init', init] if init else [])]
+        try:
+            say(' '.join(cmd[2:]))
+            if not dry:
+                with open(path[:-4] + '.log', 'w') as log:
+                    subprocess.run(cmd, stdout=log, stderr=subprocess.STDOUT, env=env)
+        finally:
+            with lock:
+                free[0] += w
+                lock.notify_all()
+        return path if _solved(path) else None
+
+    def running(plan, on):
+        with lock:
+            (live.add if on else live.discard)(plan)
+            lock.notify_all()
+
+    def best(plan, init, name):
+        if dry:
+            [one(plan, s, init) for s in range(seeds)]
+            return os.path.join(OUT, f"{plan}_best.pkl")
+        with ThreadPoolExecutor(seeds) as ex:
+            paths = [p for p in ex.map(lambda s: one(plan, s, init), range(seeds)) if p]
+        for p in sorted(paths, key=lambda p: max(ph['hill'] for ph in _solved(p)['phases'])):
+            fixture(p, name)
+            why = _replays(name, plan)
+            if why is None:
+                say(f"{name} <- {p}")
+                return p
+            say(f"{p}: {why}")
+        if os.path.exists(os.path.join(FIXTURES, name + '.npz')):
+            os.remove(os.path.join(FIXTURES, name + '.npz'))
+        say(f"{name}: none of {plan}'s {seeds} seeds found it ({len(paths)} solved)")
+        return None
+
+    fut = {}
+
+    def job(plan, after, name, mir):
+        init = fut[after].result() if after else None
+        if after and init is None:
+            say(f"{name}: not searched, {after} found nothing to start from")
+            return None
+        running(plan, True)
+        try:
+            got = best(plan, init, name)
+        finally:
+            running(plan, False)
+        if got and mir and not dry:
+            mname, mplan = mir
+            mirror(name, mname)
+            why = _replays(mname, mplan)
+            if why is None:
+                say(f"{mname} <- {name} mirrored")
+            else:
+                say(f"{mname}: the mirror {why}; searching {mplan}")
+                running(mplan, True)
+                try:
+                    best(mplan, None, mname)
+                finally:
+                    running(mplan, False)
+        return got
+
+    with ThreadPoolExecutor(len(CAMPAIGN)) as ex:
+        for plan, after, name, mir in CAMPAIGN:      # each after the plan it starts from
+            fut[plan] = ex.submit(job, plan, after, name, mir)
+        for plan in fut:
+            fut[plan].result()
+    if dry:
+        return
+    have = sorted(f[:-4] for f in os.listdir(FIXTURES) if f.startswith('climb_'))
+    say(f"{len(have)} climbs: {' '.join(have)}; building rl.rsi's table")
+    subprocess.run([sys.executable, '-m', 'rl.rsi'], check=True)
+
+
 def main():
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest='cmd', required=True)
+    s = sub.add_parser('all', help="every climb of CAMPAIGN, then rl.rsi's table (a box's CPUs, hours)")
+    s.add_argument('--seeds', type=int, default=4)
+    s.add_argument('--iters', type=int, default=150)
+    s.add_argument('--workers', type=int, default=24, help='at most, a search')
+    s.add_argument('--cores', type=int, default=None, help='CPUs to use (default: all this process may run on)')
+    s.add_argument('--dry', action='store_true', help='print the searches, run none')
     s = sub.add_parser('search')
     s.add_argument('plan', choices=sorted(PLANS))
     s.add_argument('--seed', type=int, default=0)
@@ -523,6 +677,9 @@ def main():
     s.add_argument('--rows', type=int, default=1)
     s.add_argument('--hide-below', action='store_true')
     a = ap.parse_args()
+    if a.cmd == 'all':
+        from . import default_envs
+        return campaign(a.seeds, a.iters, a.workers, a.cores or default_envs(), a.dry)
     if a.cmd == 'search':
         ok = search(a.plan, a.seed, a.iters, a.workers,
                     dict(sep=a.sep, hill=a.hill, turn=a.turn, init=a.init, start=a.start, ik=a.ik,

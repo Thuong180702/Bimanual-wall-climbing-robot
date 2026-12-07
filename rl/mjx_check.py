@@ -356,8 +356,8 @@ def check_physics(lessons=(1, 2, 7, 8)):
 
     @jax.jit
     def one(d, ctrl):
-        def sub(d, _):
-            return mjx.step(m_env, d.replace(ctrl=ctrl)), None
+        def sub(d, _):        # the legs' setpoints through the guard every substep, as ClimbingEnv.step
+            return mjx.step(m_env, d.replace(ctrl=task.leg_guard.command(jp, d.qpos, ctrl))), None
         return jax.lax.scan(sub, d, None, length=20)[0]
 
     rng = np.random.default_rng(0)
@@ -463,7 +463,7 @@ def check_physics(lessons=(1, 2, 7, 8)):
 
 
 # --- model --------------------------------------------------------------------------
-def check_model(lessons=(1, 2), episodes=3, below=(0.35, 0.45, 0.55)):
+def check_model(lessons=(1, 2), episodes=3, below=None):
     """The simplified robot against the FULL one, at the same states. The full robot
     runs; at every control step its state is copied into the simplified robot (both in
     C MuJoCo) and compared three ways: which body pairs touch there and how hard, the
@@ -484,9 +484,15 @@ def check_model(lessons=(1, 2), episodes=3, below=(0.35, 0.45, 0.55)):
     moved the joints 1.1e-2 rad and the body 8 mm from the full robot's (lesson 1), and
     win17 timed out on the wide gap where the full robot crossed it."""
     import collections, mujoco
-    from . import climb_task as ct
+    from . import climb_task as ct, ROBOT as _robot
     from .lessons import LESSONS, OUT, _ry, scene_xml
     from .mjx_scene import ARM, build, c_path, lesson_layout
+    # The real robot (120.93 kg, 2026-12-05) hangs its torso onto a row 0.55 m under its hooks and
+    # into the wall behind: 4.4 kN on that rung, 3.7x its weight, in 94 % of the states, at the
+    # hang itself too. rl.walls keeps every rung CLEAR of the robot at the start hang, so no wall
+    # it trains on puts a row there
+    if below is None:
+        below = (0.35, 0.45, 0.55) if _robot == 'v2' else (0.35, 0.45)
 
     pol = _policy()
     from .estimator import JOINTS

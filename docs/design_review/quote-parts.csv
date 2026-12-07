@@ -1,0 +1,96 @@
+BOM_STT,part_code,quote_relative_STEP,quantity_per_robot,side,basis,sha256
+51,M51,head_pedestal.step,1,central,existing master,1f686ed5d86286209f80633feae23ebe47af721bbe065ffc49efbe6333e6cfb0
+52,M52-L,shoulder_bracket.step,1,L,master,b70967f7496d146e0b4e2f646b95ee014b87e393cb0976cda785b4921d1b8106
+52,M52-R,right/shoulder_bracket_RH.step,1,R,local y -> -y,5b7e973841d90c3fe72e4ae070acc30270f0f2227e00592e915ef9fc2cdc0b7b
+53,M53-L,upper_arm.step,1,L,master,e2971dcb398fcf1c87b48248fa30f007e0a3d9a5050ccf2efd4188fac602ec95
+53,M53-R,right/upper_arm_RH.step,1,R,local y -> -y,fd585e8c17b1e902d3ace42a88e04b73a5cf805c5f6ac0d894030ba343a4bbaf
+54,M54-L,humerus.step,1,L,master,32f7d78003bb113083368ef97ea1ae5202c3b4f614318a68f539d534a9fe8b32
+54,M54-R,right/humerus_RH.step,1,R,local y -> -y,1f048fabdcdea2aa6ee1f1e6a32f48a69475c7202c150ef789f65a4f2a7085d1
+55,M55-L,thigh.step,1,L,master,52cec78731f187f567cae738bc7ae81d04f40c82b7d6951312cd933c266c4d27
+55,M55-R,right/thigh_RH.step,1,R,local y -> -y,24e36d52c205e9e1d3c8a21802ded5de51a7b797d6ba711b8b5bb4674bd01745
+56,M56-L,yaw_link.step,1,L,master,7c45a41edf10889f27c723d94cd0d5894052fc099ee297e2e9cff4c2612bd4d7
+56,M56-R,right/yaw_link_RH.step,1,R,local y -> -y,99a8898b6ff48094073071c670e625ee0eda5d33c72306f82b01e4d6c975b1b1
+57,M57,side_frame_L.step,1,L,existing master,fcd8e395f2a6732d0c3930411f2b8954ffb05f26f933ed83d5c0bee109e12e89
+58,M58,side_frame_R.step,1,R,existing master,08188f388f7d20790493806c9a7ba11d192295e4c611a82350e8083ac0eb3450
+59,M59,bottom_plate.step,1,central,existing master,e741b0ff7ccdb437db2c351b03bd12e899235fee5991918d65910e14f68a8624
+60,M60,top_plate.step,1,central,existing master,b96006ca246b77c33833ac130250714c24d5bb98ef17417cb212aa9662c3b0e1
+61,M61,front_plate.step,1,central,existing master,5f72da95688ec1da05c7df81064baaac759b9758ff4f5fd9d6f412b8e54d4691
+62,M62,back_plate.step,1,central,existing master,246b691fe254f2a731ca256f496c251cd45295159011d783602284f2d3da7b82
+63,M63,waist_ring.step,1,central,existing master,4b2663fe391ff41347c4ac48c95efaca3c9befd9c09cda15759bf039f385f6b8
+64,M64,waist_clamp_ring.step,1,central,existing master,7714c0479b8ddd50535bc1d84a9c348c97d8cf4de9c2d8de94469f19bf136919
+65,M65,lidar_block_front-up.step,1,central,existing master,39b33d40e6ee61945178a9f09bb3816a258cf4d94c07071047dea53f4b10db2e
+66,M66,lidar_block_front-down.step,1,central,existing master,20d4afa62796d9240452130683650b792b344460c4b0e8c5b3388a0b33f7ff62
+67,M67-L,guard_clamp_1.step,1,L,master,ec9b60febdcff65876970c85684dee282616b2028c3824740590ee18d23fa89f
+67,M67-R,right/guard_clamp_1_RH.step,1,R,local y -> -y,1831c54ef9f8d223bcd71f456f4ed2b53b51809e9b0f656de7bbf58502c6bf7b
+68,M68-L,guard_clamp_2.step,1,L,master,e533a3ace70887cc8ca74b61e56bae118800c50e9d4ab237da594c45ea55fb17
+68,M68-R,right/guard_clamp_2_RH.step,1,R,local y -> -y,54d5d1ba0c93ece051ec000f3c7e1edc3afa479d201f4f0729881816552aed2e
+69,M69-L,guard_clamp_3.step,1,L,master,3e3ca497cb9fdf8cacbe5626ca2f136848d7b7def8d4b91e0cf875fb311eabcb
+69,M69-R,right/guard_clamp_3_RH.step,1,R,local y -> -y,751e57bd5b8c14eb5fd15bfea4df1670c805d27578b2ef1b827cc20a9933c58d
+70,M70,deck.step,1,central,existing master,a27dc4f7654a0a443ba224dde1d9b48d2afa546f956626ce04f72fabd59bb64f
+71,M71,waist_pedestal.step,1,central,existing master,df04c9720d49452e00c074ea5394e8387802a5088e1d6443ca51cf5fff805a17
+72,M72,yaw_socket_L.step,1,L,existing master,21b4f80d34ae39bbf7f1a1a21a69cf176f20c31e5eeb1c389cfc24f5d97ef621
+73,M73,yaw_socket_R.step,1,R,existing master,a348be042e0b3ec0ab91e0d3eb14d1da7c446cc72adf30bd98e0818dbc94664a
+74,M74,waist_bearing_nut.step,1,central,existing master,a10e56868dc7854b6eda62bbda5791e9707f733ea5ca441e6b33394cf9182d1a
+75,M75,yaw_bearing_nut_L.step,1,L,existing master,cc670028f77b319e4892ba8e1e84e410ec6ce81ac8ecad368048ed07e278db29
+76,M76,yaw_bearing_nut_R.step,1,R,existing master,2e14041b6927efc542e6942d90a9d4b31cb3c195e7deb77a31a77cf94f127b8b
+77,M77-L,hook.step,1,L,master,d7e5ccf2859135e8be95008739e8e8a8ea9e0be04c6f02ad4b103f811e3ab577
+77,M77-R,right/hook_RH.step,1,R,local y -> -y,640c514aa00d2e8a62918b474c96be03cda411f0f65b0914f98b0523e72d7eb6
+78,M78-L,hand.step,1,L,master,8ec2b21c37ed617b936a90eae5e2d786bb9c3292586c817fbacfc280db1995ab
+78,M78-R,right/hand_RH.step,1,R,local y -> -y,f6da0966f33647396adda0d13a51a90f51518e65d33f14ad87c55a9331e419a2
+79,M79-L,gimbal.step,1,L,master,bcc95235737d0fe811132f4d3a8d1afc381419f499eaa09a51f53f41b6a3db18
+79,M79-R,right/gimbal_RH.step,1,R,local y -> -y,8aa818bebe8684035148d72470e805b5c2c5b0e52cd4e7f48c1808292a11ee01
+80,M80-L,forearm.step,1,L,master,76777e6afae1b330b21c3901d695b65c283dd811083e81157925b8d9167fab5c
+80,M80-R,right/forearm_RH.step,1,R,local y -> -y,868202d8da9f6ad3cd0c479aebcc4de9c44f5e5aad73c481b09ae2202ff5b02e
+81,M81-L,wrist_link.step,1,L,master,0ebb271f139c8f1f2ef123508cf28e31f418f992184e4f630254172347899068
+81,M81-R,right/wrist_link_RH.step,1,R,local y -> -y,680407d682d67f497f3e0e7df545dca15d87c60d898b170efc0dd44a6ab54b9b
+82,M82,forearm_bearing_nut.step,2,L+R,symmetry x=0 mm; overlap within 0.005 mm3,7a02785fa010df80bb98296d35f2c889f06f21f2b2331421be6a2c41386c6616
+83,M83-L,finger_ratchet.step,1,L,master,7c516cc45b5ec867794bbd5a32729fc9e4f8e81aeae4bd99b5c3cb888f5c96ff
+83,M83-R,right/finger_ratchet_RH.step,1,R,local y -> -y,3b1197b3f196c2611902146f9d36f4e6983b76cb857111949a2d1521c33305a9
+84,M84,finger_pawl.step,2,L+R,symmetry y=228 mm; overlap within 0.005 mm3,0df2795724af16f950af189d4b76e984ed72a275ce9a0e70fc3f2a612cb56021
+85,M85-L,roll_yoke.step,1,L,master,d474691928b929dafac4f17293a0e7abb08ee1daa3f820c82d509503d8e95b7a
+85,M85-R,right/roll_yoke_RH.step,1,R,local y -> -y,8e03aef06d11466ef6728a4d7e07eb535f4d42ce3bede7155f779ef0f981f2c4
+86,M86,cartridge_hub.step,6,L+R,symmetry z=0 mm; overlap within 0.005 mm3,94ae8d9ee8367a966f8ba78d9ef4e949e0a6b539d55cd5aaf7ad614e4db0df63
+87,M87-L,calf_inner.step,1,L,master,f8c6bdff162c3836fdaccb85b305bac29494425a7a691128e5f5655333e8e89e
+87,M87-R,right/calf_inner_RH.step,1,R,local y -> -y,3283e2bb7ec1ae3200bd2636294a7d3b378c906cff36299a27249e515dbb4aa7
+88,M88-L,calf_outboard_plate.step,1,L,master,0caecd40a4398a9c5155cf70482a2a8629939e96cb1971d53e9d368f9009c980
+88,M88-R,right/calf_outboard_plate_RH.step,1,R,local y -> -y,466735833bcee648a33e79af8b83e805c607a838b5f219563ada79a2f1061245
+89,M89,calf_rear_tie_1.step,2,L+R,symmetry y=0 mm; overlap within 0.005 mm3,c069266660c9c3cac707296c3d67546029518c0fc5010e84ffda100af132aeff
+90,M90,calf_rear_tie_2.step,2,L+R,symmetry y=0 mm; overlap within 0.005 mm3,5b2e0b50d5449c7f11c8d2cf00de9b4a89d5dc67d92efa3c5e785e761bde0f7e
+91,M91,calf_rear_tie_3.step,2,L+R,symmetry y=0 mm; overlap within 0.005 mm3,14c2aa0b75bfd58bd1dd056ff3b11579318dd3ecd5237f991d6da1ea6c168dde
+92,M92-L,ankle_crank_U.step,1,L,master,a11cf1ebfaf230f161733b9fcf86230ce2ec557bfc3b37c85e0f32a7d71a07d9
+92,M92-R,right/ankle_crank_U_RH.step,1,R,local y -> -y,8d411714690111b6dee2f6c970fb306e60be97ebf46e520f4771dc8aedfa4b4f
+93,M93-L,ankle_crank_L.step,1,L,master,cb267338d813945eacd99ddd04dbd1036c368ab8db52e67f40f32787e0612491
+93,M93-R,right/ankle_crank_L_RH.step,1,R,local y -> -y,0c65682649f7bde4c5bf98ab2eabd925ae15a82ce977881e8f34fc9bcd84b216
+94,M94-L,ankle_support_U.step,1,L,master,00047b345c14bf26f13bf2d93a4d373b333c57b332307627e7caaedc3d0a6880
+94,M94-R,right/ankle_support_U_RH.step,1,R,local y -> -y,a9c0ef41367b9b76701ac74052518e0f8220d72e4470cd8c3a5457f1b5f39693
+95,M95-L,ankle_support_L.step,1,L,master,c10dc9f699085ede487d5aeb396e3045c222755166358d1c7826ef32029c5990
+95,M95-R,right/ankle_support_L_RH.step,1,R,local y -> -y,740e4cdd1961483312b17ee49351a1cc507712c6fc53cea009f0900263f43b79
+96,M96,cross.step,2,L+R,symmetry y=0 mm; overlap within 0.005 mm3,8cc2e35df91950d5aad1a1e763a2e14bd1ca7e2abff1a53bcb0470bc3a63c1ae
+97,M97-L,foot.step,1,L,master,c2ded719319d3e030b6c400454ee2ba651f539e85102d2b4625b2dc20a0444bc
+97,M97-R,right/foot_RH.step,1,R,local y -> -y,892f13d15e8c36a0f871b0e0547469297b316128dfa578ad490b33577f2938f9
+98,M98-L,encoder_cap.step,1,L,master,f9e25cd80e89949f984a7922073f95b1dd9a20738c97cd443a41525ef6614ff3
+98,M98-R,right/encoder_cap_RH.step,1,R,local y -> -y,209ff56601b318d293b48de3b7e439ec9ea4fcd8d4e5c1b4847318830bc1aadf
+123,M123,guard_tube.step,1,central,existing master,ac8d9b4a370737686f046e5c9e46d139f40594744fb4f42cb87e064ffadb63a7
+127,M127,finger_pawl_pin.step,2,L+R,symmetry x=-30 mm; overlap within 0.005 mm3,9a9e508594ea69159826478911a63df67ad65ea6f70c2f9c2236ec2e03f91e3c
+128,M128-L,encoder_cap_crank.step,1,L,master,a715486286f80b90ad98b02255beedb370ca15fddb363d93c18bd964d52d1f28
+128,M128-R,right/encoder_cap_crank_RH.step,1,R,local y -> -y,f5d3a9dc11a27433ed49dd728923ad93efc47e35e70f895c5ab820e449b80a6a
+300,M300,anchor_crossbeam.step,1,central,current bay master,1ccd09060f0cbb1a7b11cc2ff61bdd0ec0e144f3dcf09d2f2605b25c8255c0c6
+301,M301,anchor_retainer_L.step,1,L,current bay master,68879621fcf99d043b8ab68da7a93b10f004a96c71b5c246a49ecf6fb3fdb1df
+302,M302,anchor_retainer_R.step,1,R,current bay master,86df23a49888cc80be177c77cfe0a2eca504c66e752eac527e9b9e7554ac25cb
+303,M303,power_shelf.step,1,central,current bay master,62a99f899025bd3ccb2c223237ae3ffa57b714d06f5b6e643875b520a64fa839
+304,M304,power_branch_shelf.step,1,central,current bay master,2428e7114df44e40948c9168dd4f942d9634c490f1c81509b7e4a9550072ded4
+305,M305,power_guard_cover.step,1,central,current bay master,4028d77363b6343e2188a53ad1dda3fd14af2c4b180b3d219312975cb2fac7ef
+306,M306,power_pack_mounting_panel.step,1,central,current bay master,dae6e4fbc469f32b2a47c69f9ad5ae21dd9f552121b5e312f98a4ca94231b1a8
+307,M307,power_pack_cradle.step,1,central,current bay master,65e838cd6f863f62a0ecb146fb77677b841930b4402265d64580a01c5aed2ae5
+308,M308,power_pack_keeper.step,1,central,current bay master,b93d0cac7de34857353e828bb7cb5702ba014179d44ab6b3728274746cdfcbcf
+309,M309,power_chassis_DIN_rail.step,1,central,current bay master,cc2b8df0b415da08549a00ce506a21522d0d1cedf4d891818d493bc37f785392
+310,M310,power_pack_DIN_rail.step,1,central,current bay master,570d855f45a1827a5e348a3294a1e299d96cc26c42e0a5e93c442b0a6606e978
+311,M311,power_relay_cabinet.step,1,central,current bay master,cd900b870860c67c85f84495f3a98a25d8ec8d7a1f9e5ddd7fc24049eabe72c4
+312,M312,power_relay_cabinet_lid.step,1,central,current bay master,631dcd9365810ce1500c89afb54f2cfa902b86204f09f7cf064b1c6891cc3093
+313,M313,power_relay_DIN_rail.step,1,central,current bay master,43ef990130b258d393c2c52f0812e0d2a6cc820670ecc0b40987cd5cade31deb
+119,REF-waist_torque_pins_1,waist_torque_pins_1.step,0,reference,purchased shoulder screw; see BOM 119,610a928d1dd5cd2b3e00cd7cf9fbc63faae11b18f84b8195789dbdf2fa51a790
+119,REF-waist_torque_pins_2,waist_torque_pins_2.step,0,reference,purchased shoulder screw; see BOM 119,41af676cf945984dc568a0a782c321ae5c6b9e9d5bfadf055c7ba1ffb452b264
+119,REF-yaw_torque_pins_1,yaw_torque_pins_1.step,0,reference,purchased shoulder screw; see BOM 119,d70f08117848b2cdf1adaa797a098cef22d427db3924c0507a7fb4025e75656a
+119,REF-yaw_torque_pins_2,yaw_torque_pins_2.step,0,reference,purchased shoulder screw; see BOM 119,8b9e6e65992e576fdf3cb6459ae57a3858397754e177f0a89fab149ad315a0e6
+119,REF-yaw_torque_pins_3,yaw_torque_pins_3.step,0,reference,purchased shoulder screw; see BOM 119,2cbd004f4349ba4481d796d42eb00d081364a0dcd674dc0dd0f931f206f1cebf
+119,REF-yaw_torque_pins_4,yaw_torque_pins_4.step,0,reference,purchased shoulder screw; see BOM 119,a4fcd6b042d4753740404446199bf8fe85de9534f6a64927783e44a505b883c1

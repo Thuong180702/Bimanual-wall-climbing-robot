@@ -32,7 +32,7 @@ from . import ROBOT
 from .climb_task import SEAT_IN
 
 X, Z0, R = 0.44, 1.00, 0.015     # front rungs' axis x, the start row, rung radius
-HY = {'v2': 0.157, 'real': 0.223}[ROBOT]   # |y| of each hook at the start (the keyframe; climb_task.robot_check)
+HY = {'v2': 0.157, 'real': 0.208}[ROBOT]   # |y| of each hook at the start (the keyframe; climb_task.robot_check)
 Y0, Y1 = -0.90, 1.50             # a full row, as the benchmark draws it
 MIN_W = 0.25                     # m two goals on one rung keep apart (hooks 65 mm, MIN_SEP 0.12)
 SEAT = SEAT_IN + 0.005           # a goal's closest to a rung end
@@ -60,8 +60,9 @@ FAMILIES = {
         ('gap', 0.05, 0.10, 0.30, 0.05)),                          #   <= 0.40 down, <= 0.20 on
     6: (('rise', 0.30, 0.30, 0.50, 0.05), ('scatter', 0.0, 0.02, 0.08, 0.02)),   # lesson 6: 0.46
     7: (('side', 0.60, 0.60, 1.10, 0.05),),                        # lesson 7: 1.00
-    # lesson 8: 0.63. The real robot's stowed feet (hip pitch +30, rl.lessons) reach back: at 0.40
-    # the back rung and wall are inside rl.walls.CLEAR of them on every wall, at 0.42 on none
+    # lesson 8: 0.63. The real robot's back (the battery backpack; the rear power shelf gone 2026-12-06):
+    # usable at 0.40 on 0 of 30 walls, 0.42 on 10, 0.46 on 15, 0.50 on 16, 0.60 on 21 (with the shelf:
+    # 0.50 on 0, 0.60 on 17)
     8: (('behind', *{'v2': (0.35, 0.35), 'real': (0.45, 0.45)}[ROBOT], 0.70, 0.05),),
     # the swing gap runs from the 0.58 m a still hang crosses to lesson 9's 0.90: the one
     # motion found across 0.90 needed all the reach there is (the catch 1.10 m from the

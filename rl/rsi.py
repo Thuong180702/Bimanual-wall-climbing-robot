@@ -500,6 +500,9 @@ def build():
     rng = np.random.default_rng(0)
     for f, h, side, nrows, name in REFS:
         path = os.path.join(FIXTURES, name + '.npz')
+        if not os.path.exists(path):   # a robot's climbs come one by one (rl.plan all): its family
+            print(f"rsi: {name}: none for this robot yet, its family learns from the hang")
+            continue
         z = np.load(path)
         found = 'ctrl0' in z.files
         if found:
@@ -528,6 +531,9 @@ def build():
         climbs.append((f, h, side, nrows, found, won * CONTROL_DT))
         j0 = rows[-1]['start'] + 1
         print(f"rsi: {name}: succeeds at {won * CONTROL_DT:.1f} s, {len(keep)} rows, {how}")
+    if not rows:
+        print(f"rsi: no climbs in {FIXTURES}: training begins every wall at the hang")
+        return None
     z = {k: np.array([r[k] for r in rows]) for k in rows[0]}
     z['start_climb'] = z['climb'][np.unique(z['start'], return_index=True)[1]]
     for i, k in enumerate(('family', 'height', 'side', 'rows', 'found', 'length')):
@@ -625,4 +631,6 @@ if __name__ == '__main__':
     if sys.argv[1:] == ['ledger']:
         ledger()
     else:
-        check(build())
+        z = build()
+        if z is not None:
+            check(z)

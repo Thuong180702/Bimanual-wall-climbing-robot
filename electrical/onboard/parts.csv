@@ -1,0 +1,368 @@
+design,ref,part_or_specification,footprint,function
+wrist,W1,Soldered lead 0.25 mm2,Connector_Wire:SolderWire-0.25sqmm_1x01_D0.65mm_OD1.7mm,Logic supply
+wrist,W2,Soldered lead 0.25 mm2,Connector_Wire:SolderWire-0.25sqmm_1x01_D0.65mm_OD1.7mm,Logic supply
+wrist,U1,LMR36015ARNXR,Package_DFN_QFN:Texas_RNX0012C_VQFN-14-11-1EP_2x3mm_P0.5mm_EP0.25x1.825mm,5 V converter
+wrist,C1,4.7u 100V X7R,Capacitor_SMD:C_1210_3225Metric,5 V converter
+wrist,C2,220n 100V X7R,Capacitor_SMD:C_0805_2012Metric,5 V converter
+wrist,C3,220n 100V X7R,Capacitor_SMD:C_0805_2012Metric,5 V converter
+wrist,C4,100n 16V X7R,Capacitor_SMD:C_0603_1608Metric,5 V converter
+wrist,C5,1u 10V X7R,Capacitor_SMD:C_0603_1608Metric,5 V converter
+wrist,L1,XAL5030-153MEC,Inductor_SMD:L_Coilcraft_XAL5030-XXX,5 V converter
+wrist,C6,22u 16V X5R,Capacitor_SMD:C_1206_3216Metric,5 V converter
+wrist,C7,22u 16V X5R,Capacitor_SMD:C_1206_3216Metric,5 V converter
+wrist,C8,22u 16V X5R,Capacitor_SMD:C_1206_3216Metric,5 V converter
+wrist,R1,100k 1%,Resistor_SMD:R_0603_1608Metric,5 V converter
+wrist,R2,24.9k 1%,Resistor_SMD:R_0603_1608Metric,5 V converter
+wrist,C9,20p C0G,Capacitor_SMD:C_0603_1608Metric,5 V converter
+wrist,U2,TLV75533PDBVR,Package_TO_SOT_SMD:SOT-23-5,3.3 V regulator
+wrist,C10,1u 10V X7R,Capacitor_SMD:C_0603_1608Metric,3.3 V regulator
+wrist,C11,2.2u 10V X7R,Capacitor_SMD:C_0603_1608Metric,3.3 V regulator
+wrist,U3,STM32G0B1KBU6,Package_DFN_QFN:QFN-32-1EP_5x5mm_P0.5mm_EP3.45x3.45mm,Processor
+wrist,C12,100n 16V X7R,Capacitor_SMD:C_0402_1005Metric,MCU bypass
+wrist,C13,100n 16V X7R,Capacitor_SMD:C_0402_1005Metric,MCU bypass
+wrist,C14,4.7u 10V X7R,Capacitor_SMD:C_0805_2012Metric,MCU core
+wrist,C15,100n 16V X7R,Capacitor_SMD:C_0603_1608Metric,Programming
+wrist,R3,10k 1%,Resistor_SMD:R_0603_1608Metric,Programming
+wrist,TP1,Probe 3V3,TestPoint:TestPoint_Pad_D1.0mm,Programming
+wrist,TP2,Probe GND,TestPoint:TestPoint_Pad_D1.0mm,Programming
+wrist,TP3,Probe SWDIO,TestPoint:TestPoint_Pad_D1.0mm,Programming
+wrist,TP4,Probe SWCLK,TestPoint:TestPoint_Pad_D1.0mm,Programming
+wrist,TP5,Probe NRST,TestPoint:TestPoint_Pad_D1.0mm,Programming
+wrist,Y1,ASE-8.000MHZ-LC-T,Oscillator:Oscillator_SMD_Abracon_ASE-4Pin_3.2x2.5mm,MCU clock
+wrist,C16,100n 16V X7R,Capacitor_SMD:C_0603_1608Metric,MCU clock
+wrist,U4,TCAN1462VDRQ1,Package_SO:SOIC-8_3.9x4.9mm_P1.27mm,CAN 1
+wrist,C17,100n 16V X7R,Capacitor_SMD:C_0603_1608Metric,CAN 1
+wrist,C18,100n 16V X7R,Capacitor_SMD:C_0603_1608Metric,CAN 1
+wrist,J1,SM03B-SRSS-TB,Connector_JST:JST_SH_SM03B-SRSS-TB_1x03-1MP_P1.00mm_Horizontal,CAN 1
+wrist,R4,10k 1%,Resistor_SMD:R_0603_1608Metric,Encoder 1
+wrist,J2,SM06B-SRSS-TB,Connector_JST:JST_SH_SM06B-SRSS-TB_1x06-1MP_P1.00mm_Horizontal,Encoder 1
+wrist,C19,1u 10V X7R,Capacitor_SMD:C_0603_1608Metric,Encoder 1
+wrist,R5,10k 1%,Resistor_SMD:R_0603_1608Metric,Encoder 2
+wrist,J3,SM06B-SRSS-TB,Connector_JST:JST_SH_SM06B-SRSS-TB_1x06-1MP_P1.00mm_Horizontal,Encoder 2
+wrist,C20,1u 10V X7R,Capacitor_SMD:C_0603_1608Metric,Encoder 2
+wrist,R6,10k 1%,Resistor_SMD:R_0603_1608Metric,Encoder 3
+wrist,J4,SM06B-SRSS-TB,Connector_JST:JST_SH_SM06B-SRSS-TB_1x06-1MP_P1.00mm_Horizontal,Encoder 3
+wrist,C21,1u 10V X7R,Capacitor_SMD:C_0603_1608Metric,Encoder 3
+ankle,W1,Soldered lead 0.25 mm2,Connector_Wire:SolderWire-0.25sqmm_1x01_D0.65mm_OD1.7mm,Logic supply
+ankle,W2,Soldered lead 0.25 mm2,Connector_Wire:SolderWire-0.25sqmm_1x01_D0.65mm_OD1.7mm,Logic supply
+ankle,U1,LMR36015ARNXR,Package_DFN_QFN:Texas_RNX0012C_VQFN-14-11-1EP_2x3mm_P0.5mm_EP0.25x1.825mm,5 V converter
+ankle,C1,4.7u 100V X7R,Capacitor_SMD:C_1210_3225Metric,5 V converter
+ankle,C2,220n 100V X7R,Capacitor_SMD:C_0805_2012Metric,5 V converter
+ankle,C3,220n 100V X7R,Capacitor_SMD:C_0805_2012Metric,5 V converter
+ankle,C4,100n 16V X7R,Capacitor_SMD:C_0603_1608Metric,5 V converter
+ankle,C5,1u 10V X7R,Capacitor_SMD:C_0603_1608Metric,5 V converter
+ankle,L1,XAL5030-153MEC,Inductor_SMD:L_Coilcraft_XAL5030-XXX,5 V converter
+ankle,C6,22u 16V X5R,Capacitor_SMD:C_1206_3216Metric,5 V converter
+ankle,C7,22u 16V X5R,Capacitor_SMD:C_1206_3216Metric,5 V converter
+ankle,C8,22u 16V X5R,Capacitor_SMD:C_1206_3216Metric,5 V converter
+ankle,R1,100k 1%,Resistor_SMD:R_0603_1608Metric,5 V converter
+ankle,R2,24.9k 1%,Resistor_SMD:R_0603_1608Metric,5 V converter
+ankle,C9,20p C0G,Capacitor_SMD:C_0603_1608Metric,5 V converter
+ankle,U2,TLV75533PDBVR,Package_TO_SOT_SMD:SOT-23-5,3.3 V regulator
+ankle,C10,1u 10V X7R,Capacitor_SMD:C_0603_1608Metric,3.3 V regulator
+ankle,C11,2.2u 10V X7R,Capacitor_SMD:C_0603_1608Metric,3.3 V regulator
+ankle,U3,STM32G0B1KBU6,Package_DFN_QFN:QFN-32-1EP_5x5mm_P0.5mm_EP3.45x3.45mm,Processor
+ankle,C12,100n 16V X7R,Capacitor_SMD:C_0402_1005Metric,MCU bypass
+ankle,C13,100n 16V X7R,Capacitor_SMD:C_0402_1005Metric,MCU bypass
+ankle,C14,4.7u 10V X7R,Capacitor_SMD:C_0805_2012Metric,MCU core
+ankle,C15,100n 16V X7R,Capacitor_SMD:C_0603_1608Metric,Programming
+ankle,R3,10k 1%,Resistor_SMD:R_0603_1608Metric,Programming
+ankle,TP1,Probe 3V3,TestPoint:TestPoint_Pad_D1.0mm,Programming
+ankle,TP2,Probe GND,TestPoint:TestPoint_Pad_D1.0mm,Programming
+ankle,TP3,Probe SWDIO,TestPoint:TestPoint_Pad_D1.0mm,Programming
+ankle,TP4,Probe SWCLK,TestPoint:TestPoint_Pad_D1.0mm,Programming
+ankle,TP5,Probe NRST,TestPoint:TestPoint_Pad_D1.0mm,Programming
+ankle,Y1,ASE-8.000MHZ-LC-T,Oscillator:Oscillator_SMD_Abracon_ASE-4Pin_3.2x2.5mm,MCU clock
+ankle,C16,100n 16V X7R,Capacitor_SMD:C_0603_1608Metric,MCU clock
+ankle,U4,TCAN1462VDRQ1,Package_SO:SOIC-8_3.9x4.9mm_P1.27mm,CAN 1
+ankle,C17,100n 16V X7R,Capacitor_SMD:C_0603_1608Metric,CAN 1
+ankle,C18,100n 16V X7R,Capacitor_SMD:C_0603_1608Metric,CAN 1
+ankle,J1,SM03B-SRSS-TB,Connector_JST:JST_SH_SM03B-SRSS-TB_1x03-1MP_P1.00mm_Horizontal,CAN 1
+ankle,U5,THVD1451DR,Package_SO:SOIC-8_3.9x4.9mm_P1.27mm,Encoder 1
+ankle,R4,120R 1%,Resistor_SMD:R_0603_1608Metric,Encoder 1
+ankle,C19,100n 16V X7R,Capacitor_SMD:C_0603_1608Metric,Encoder 1
+ankle,J2,SM06B-SRSS-TB,Connector_JST:JST_SH_SM06B-SRSS-TB_1x06-1MP_P1.00mm_Horizontal,Encoder 1
+ankle,C20,1u 10V X7R,Capacitor_SMD:C_0603_1608Metric,Encoder 1
+ankle,U6,THVD1451DR,Package_SO:SOIC-8_3.9x4.9mm_P1.27mm,Encoder 2
+ankle,R5,120R 1%,Resistor_SMD:R_0603_1608Metric,Encoder 2
+ankle,C21,100n 16V X7R,Capacitor_SMD:C_0603_1608Metric,Encoder 2
+ankle,J3,SM06B-SRSS-TB,Connector_JST:JST_SH_SM06B-SRSS-TB_1x06-1MP_P1.00mm_Horizontal,Encoder 2
+ankle,C22,1u 10V X7R,Capacitor_SMD:C_0603_1608Metric,Encoder 2
+gauge,W1,Soldered lead 0.25 mm2,Connector_Wire:SolderWire-0.25sqmm_1x01_D0.65mm_OD1.7mm,Logic supply
+gauge,W2,Soldered lead 0.25 mm2,Connector_Wire:SolderWire-0.25sqmm_1x01_D0.65mm_OD1.7mm,Logic supply
+gauge,U1,LMR36015ARNXR,Package_DFN_QFN:Texas_RNX0012C_VQFN-14-11-1EP_2x3mm_P0.5mm_EP0.25x1.825mm,5 V converter
+gauge,C1,4.7u 100V X7R,Capacitor_SMD:C_1210_3225Metric,5 V converter
+gauge,C2,220n 100V X7R,Capacitor_SMD:C_0805_2012Metric,5 V converter
+gauge,C3,220n 100V X7R,Capacitor_SMD:C_0805_2012Metric,5 V converter
+gauge,C4,100n 16V X7R,Capacitor_SMD:C_0603_1608Metric,5 V converter
+gauge,C5,1u 10V X7R,Capacitor_SMD:C_0603_1608Metric,5 V converter
+gauge,L1,XAL5030-153MEC,Inductor_SMD:L_Coilcraft_XAL5030-XXX,5 V converter
+gauge,C6,22u 16V X5R,Capacitor_SMD:C_1206_3216Metric,5 V converter
+gauge,C7,22u 16V X5R,Capacitor_SMD:C_1206_3216Metric,5 V converter
+gauge,C8,22u 16V X5R,Capacitor_SMD:C_1206_3216Metric,5 V converter
+gauge,R1,100k 1%,Resistor_SMD:R_0603_1608Metric,5 V converter
+gauge,R2,24.9k 1%,Resistor_SMD:R_0603_1608Metric,5 V converter
+gauge,C9,20p C0G,Capacitor_SMD:C_0603_1608Metric,5 V converter
+gauge,U2,TLV75533PDBVR,Package_TO_SOT_SMD:SOT-23-5,3.3 V regulator
+gauge,C10,1u 10V X7R,Capacitor_SMD:C_0603_1608Metric,3.3 V regulator
+gauge,C11,2.2u 10V X7R,Capacitor_SMD:C_0603_1608Metric,3.3 V regulator
+gauge,U3,STM32G0B1KBU6,Package_DFN_QFN:QFN-32-1EP_5x5mm_P0.5mm_EP3.45x3.45mm,Processor
+gauge,C12,100n 16V X7R,Capacitor_SMD:C_0402_1005Metric,MCU bypass
+gauge,C13,100n 16V X7R,Capacitor_SMD:C_0402_1005Metric,MCU bypass
+gauge,C14,4.7u 10V X7R,Capacitor_SMD:C_0805_2012Metric,MCU core
+gauge,C15,100n 16V X7R,Capacitor_SMD:C_0603_1608Metric,Programming
+gauge,R3,10k 1%,Resistor_SMD:R_0603_1608Metric,Programming
+gauge,TP1,Probe 3V3,TestPoint:TestPoint_Pad_D1.0mm,Programming
+gauge,TP2,Probe GND,TestPoint:TestPoint_Pad_D1.0mm,Programming
+gauge,TP3,Probe SWDIO,TestPoint:TestPoint_Pad_D1.0mm,Programming
+gauge,TP4,Probe SWCLK,TestPoint:TestPoint_Pad_D1.0mm,Programming
+gauge,TP5,Probe NRST,TestPoint:TestPoint_Pad_D1.0mm,Programming
+gauge,Y1,ASE-8.000MHZ-LC-T,Oscillator:Oscillator_SMD_Abracon_ASE-4Pin_3.2x2.5mm,MCU clock
+gauge,C16,100n 16V X7R,Capacitor_SMD:C_0603_1608Metric,MCU clock
+gauge,U4,TCAN1462VDRQ1,Package_SO:SOIC-8_3.9x4.9mm_P1.27mm,CAN 1
+gauge,C17,100n 16V X7R,Capacitor_SMD:C_0603_1608Metric,CAN 1
+gauge,C18,100n 16V X7R,Capacitor_SMD:C_0603_1608Metric,CAN 1
+gauge,J1,SM03B-SRSS-TB,Connector_JST:JST_SH_SM03B-SRSS-TB_1x03-1MP_P1.00mm_Horizontal,CAN 1
+gauge,U5,ADS1220IPWR,Package_SO:TSSOP-16_4.4x5mm_P0.65mm,Bridge acquisition
+gauge,C19,100n 16V X7R,Capacitor_SMD:C_0603_1608Metric,Bridge acquisition
+gauge,C20,100n 16V X7R,Capacitor_SMD:C_0603_1608Metric,Bridge acquisition
+gauge,R4,10k 1%,Resistor_SMD:R_0603_1608Metric,Bridge acquisition
+gauge,J2,SM06B-SRSS-TB,Connector_JST:JST_SH_SM06B-SRSS-TB_1x06-1MP_P1.00mm_Horizontal,Bridge acquisition
+gauge,R5,1k 0.1%,Resistor_SMD:R_0603_1608Metric,Bridge acquisition
+gauge,R6,1k 0.1%,Resistor_SMD:R_0603_1608Metric,Bridge acquisition
+gauge,C21,10n C0G,Capacitor_SMD:C_0603_1608Metric,Bridge acquisition
+gauge,R7,1k 0.1%,Resistor_SMD:R_0603_1608Metric,Bridge acquisition
+gauge,R8,1k 0.1%,Resistor_SMD:R_0603_1608Metric,Bridge acquisition
+gauge,C22,10n C0G,Capacitor_SMD:C_0603_1608Metric,Bridge acquisition
+gauge,J3,SM05B-SRSS-TB,Connector_JST:JST_SH_SM05B-SRSS-TB_1x05-1MP_P1.00mm_Horizontal,Switch harness
+gauge,R9,4.7k 1%,Resistor_SMD:R_0603_1608Metric,SEAT switch
+gauge,R10,4.7k 1%,Resistor_SMD:R_0603_1608Metric,SEAT switch
+gauge,R11,4.7k 1%,Resistor_SMD:R_0603_1608Metric,PAWL switch
+gauge,R12,4.7k 1%,Resistor_SMD:R_0603_1608Metric,PAWL switch
+gauge,U6,UCC27517DBVR,Package_TO_SOT_SMD:SOT-23-5,Latch release
+gauge,C23,1u 25V X7R,Capacitor_SMD:C_0603_1608Metric,Latch release
+gauge,R13,10k 1%,Resistor_SMD:R_0603_1608Metric,Latch release
+gauge,R14,10R,Resistor_SMD:R_0603_1608Metric,Latch release
+gauge,R15,47k 1%,Resistor_SMD:R_0603_1608Metric,Latch release
+gauge,Q1,CSD19534Q5A,Package_SO:PowerPAK_SO-8_Single,Latch release
+gauge,D1,STPS2H100A,Diode_SMD:D_SMA,Latch release
+gauge,W3,Soldered lead 0.25 mm2,Connector_Wire:SolderWire-0.25sqmm_1x01_D0.65mm_OD1.7mm,Latch release
+gauge,W4,Soldered lead 0.25 mm2,Connector_Wire:SolderWire-0.25sqmm_1x01_D0.65mm_OD1.7mm,Latch release
+controller,W1,Soldered lead 0.25 mm2,Connector_Wire:SolderWire-0.25sqmm_1x01_D0.65mm_OD1.7mm,Logic supply
+controller,W2,Soldered lead 0.25 mm2,Connector_Wire:SolderWire-0.25sqmm_1x01_D0.65mm_OD1.7mm,Logic supply
+controller,U1,LMR36015ARNXR,Package_DFN_QFN:Texas_RNX0012C_VQFN-14-11-1EP_2x3mm_P0.5mm_EP0.25x1.825mm,5 V converter
+controller,C1,4.7u 100V X7R,Capacitor_SMD:C_1210_3225Metric,5 V converter
+controller,C2,220n 100V X7R,Capacitor_SMD:C_0805_2012Metric,5 V converter
+controller,C3,220n 100V X7R,Capacitor_SMD:C_0805_2012Metric,5 V converter
+controller,C4,100n 16V X7R,Capacitor_SMD:C_0603_1608Metric,5 V converter
+controller,C5,1u 10V X7R,Capacitor_SMD:C_0603_1608Metric,5 V converter
+controller,L1,XAL5030-153MEC,Inductor_SMD:L_Coilcraft_XAL5030-XXX,5 V converter
+controller,C6,22u 16V X5R,Capacitor_SMD:C_1206_3216Metric,5 V converter
+controller,C7,22u 16V X5R,Capacitor_SMD:C_1206_3216Metric,5 V converter
+controller,C8,22u 16V X5R,Capacitor_SMD:C_1206_3216Metric,5 V converter
+controller,R1,100k 1%,Resistor_SMD:R_0603_1608Metric,5 V converter
+controller,R2,24.9k 1%,Resistor_SMD:R_0603_1608Metric,5 V converter
+controller,C9,20p C0G,Capacitor_SMD:C_0603_1608Metric,5 V converter
+controller,U2,TLV75533PDBVR,Package_TO_SOT_SMD:SOT-23-5,3.3 V regulator
+controller,C10,1u 10V X7R,Capacitor_SMD:C_0603_1608Metric,3.3 V regulator
+controller,C11,2.2u 10V X7R,Capacitor_SMD:C_0603_1608Metric,3.3 V regulator
+controller,C12,2.2u 10V X7R,Capacitor_SMD:C_0603_1608Metric,MCU core
+controller,C13,2.2u 10V X7R,Capacitor_SMD:C_0603_1608Metric,MCU core
+controller,C28,4.7u 10V X7R,Capacitor_SMD:C_0805_2012Metric,MCU core
+controller,U3,STM32H723ZGT6,Package_QFP:LQFP-144_20x20mm_P0.5mm,Processor
+controller,C14,100n 16V X7R,Capacitor_SMD:C_0402_1005Metric,MCU bypass
+controller,C15,100n 16V X7R,Capacitor_SMD:C_0402_1005Metric,MCU bypass
+controller,C16,100n 16V X7R,Capacitor_SMD:C_0402_1005Metric,MCU bypass
+controller,C17,100n 16V X7R,Capacitor_SMD:C_0402_1005Metric,MCU bypass
+controller,C18,100n 16V X7R,Capacitor_SMD:C_0402_1005Metric,MCU bypass
+controller,C19,100n 16V X7R,Capacitor_SMD:C_0402_1005Metric,MCU bypass
+controller,C20,100n 16V X7R,Capacitor_SMD:C_0402_1005Metric,MCU bypass
+controller,C21,100n 16V X7R,Capacitor_SMD:C_0402_1005Metric,MCU bypass
+controller,C22,100n 16V X7R,Capacitor_SMD:C_0402_1005Metric,MCU bypass
+controller,C23,100n 16V X7R,Capacitor_SMD:C_0402_1005Metric,MCU bypass
+controller,C24,100n 16V X7R,Capacitor_SMD:C_0402_1005Metric,MCU bypass
+controller,C25,100n 16V X7R,Capacitor_SMD:C_0402_1005Metric,MCU bypass
+controller,C26,100n 16V X7R,Capacitor_SMD:C_0402_1005Metric,MCU bypass
+controller,C27,100n 16V X7R,Capacitor_SMD:C_0402_1005Metric,MCU bypass
+controller,C29,100n 16V X7R,Capacitor_SMD:C_0603_1608Metric,Programming
+controller,R3,10k 1%,Resistor_SMD:R_0603_1608Metric,Programming
+controller,TP1,Probe 3V3,TestPoint:TestPoint_Pad_D1.0mm,Programming
+controller,TP2,Probe GND,TestPoint:TestPoint_Pad_D1.0mm,Programming
+controller,TP3,Probe SWDIO,TestPoint:TestPoint_Pad_D1.0mm,Programming
+controller,TP4,Probe SWCLK,TestPoint:TestPoint_Pad_D1.0mm,Programming
+controller,TP5,Probe NRST,TestPoint:TestPoint_Pad_D1.0mm,Programming
+controller,Y1,ASE-8.000MHZ-LC-T,Oscillator:Oscillator_SMD_Abracon_ASE-4Pin_3.2x2.5mm,MCU clock
+controller,C30,100n 16V X7R,Capacitor_SMD:C_0603_1608Metric,MCU clock
+controller,U4,TCAN1462VDRQ1,Package_SO:SOIC-8_3.9x4.9mm_P1.27mm,CAN 1
+controller,C31,100n 16V X7R,Capacitor_SMD:C_0603_1608Metric,CAN 1
+controller,C32,100n 16V X7R,Capacitor_SMD:C_0603_1608Metric,CAN 1
+controller,J1,SM03B-SRSS-TB,Connector_JST:JST_SH_SM03B-SRSS-TB_1x03-1MP_P1.00mm_Horizontal,CAN 1
+controller,U5,TCAN1462VDRQ1,Package_SO:SOIC-8_3.9x4.9mm_P1.27mm,CAN 2
+controller,C33,100n 16V X7R,Capacitor_SMD:C_0603_1608Metric,CAN 2
+controller,C34,100n 16V X7R,Capacitor_SMD:C_0603_1608Metric,CAN 2
+controller,J2,SM03B-SRSS-TB,Connector_JST:JST_SH_SM03B-SRSS-TB_1x03-1MP_P1.00mm_Horizontal,CAN 2
+controller,U6,TCAN1462VDRQ1,Package_SO:SOIC-8_3.9x4.9mm_P1.27mm,CAN 3
+controller,C35,100n 16V X7R,Capacitor_SMD:C_0603_1608Metric,CAN 3
+controller,C36,100n 16V X7R,Capacitor_SMD:C_0603_1608Metric,CAN 3
+controller,J3,SM03B-SRSS-TB,Connector_JST:JST_SH_SM03B-SRSS-TB_1x03-1MP_P1.00mm_Horizontal,CAN 3
+controller,U7,LAN8742A-CZ-TR,Package_DFN_QFN:QFN-24-1EP_4x4mm_P0.5mm_EP2.6x2.6mm,Ethernet PHY
+controller,Y2,ASE-50.000MHZ-LC-T,Oscillator:Oscillator_SMD_Abracon_ASE-4Pin_3.2x2.5mm,Ethernet PHY
+controller,C37,100n 16V X7R,Capacitor_SMD:C_0603_1608Metric,Ethernet PHY
+controller,R4,12.1k 1%,Resistor_SMD:R_0603_1608Metric,Ethernet PHY
+controller,R5,1.5k 1%,Resistor_SMD:R_0603_1608Metric,Ethernet PHY
+controller,R6,10k 1%,Resistor_SMD:R_0603_1608Metric,Ethernet PHY
+controller,C38,1u 10V X7R,Capacitor_SMD:C_0603_1608Metric,Ethernet PHY
+controller,C39,470p C0G,Capacitor_SMD:C_0603_1608Metric,Ethernet PHY
+controller,C40,100n 16V X7R,Capacitor_SMD:C_0603_1608Metric,Ethernet PHY
+controller,C41,100n 16V X7R,Capacitor_SMD:C_0603_1608Metric,Ethernet PHY
+controller,C42,100n 16V X7R,Capacitor_SMD:C_0603_1608Metric,Ethernet PHY
+controller,R7,49.9R 1%,Resistor_SMD:R_0603_1608Metric,Ethernet PHY
+controller,R8,49.9R 1%,Resistor_SMD:R_0603_1608Metric,Ethernet PHY
+controller,R9,49.9R 1%,Resistor_SMD:R_0603_1608Metric,Ethernet PHY
+controller,R10,49.9R 1%,Resistor_SMD:R_0603_1608Metric,Ethernet PHY
+controller,T1,749013011A,Transformer_SMD:Transformer_Ethernet_Wuerth_749013011A,Ethernet PHY
+controller,R11,75R 1%,Resistor_SMD:R_0603_1608Metric,Ethernet PHY
+controller,R12,75R 1%,Resistor_SMD:R_0603_1608Metric,Ethernet PHY
+controller,C43,1n 2kV C0G,Capacitor_SMD:C_1206_3216Metric,Ethernet PHY
+controller,J4,SM04B-SRSS-TB,Connector_JST:JST_SH_SM04B-SRSS-TB_1x04-1MP_P1.00mm_Horizontal,100BASE-TX
+controller,W3,Soldered lead 0.25 mm2,Connector_Wire:SolderWire-0.25sqmm_1x01_D0.65mm_OD1.7mm,100BASE-TX
+power,T1,M6 press-fit stud: pack + from BMS (6 AWG lug),MountingHole:MountingHole_6.4mm_M6_Pad_Via,Pack input and Hall current sense
+power,T2,M6 press-fit stud: pack - from BMS (6 AWG lug),MountingHole:MountingHole_6.4mm_M6_Pad_Via,Pack input and Hall current sense
+power,U11,ACS772ECB-400B-PFF-T,Sensor_Current:Allegro_CB_PFF,Pack input and Hall current sense
+power,C17,100n 16V X7R,Capacitor_SMD:C_0603_1608Metric,Pack input and Hall current sense
+power,R34,10k 0.1%,Resistor_SMD:R_0603_1608Metric,Pack input and Hall current sense
+power,R35,20k 0.1%,Resistor_SMD:R_0603_1608Metric,Pack input and Hall current sense
+power,C29,10n C0G,Capacitor_SMD:C_0603_1608Metric,Pack input and Hall current sense
+power,Q5,IPT015N10N5ATMA1,Package_TO_SOT_SMD:Infineon_PG-HSOF-8-1,Motor-bus switch
+power,R37,4.7R 1%,Resistor_SMD:R_0603_1608Metric,Motor-bus switch
+power,Q6,IPT015N10N5ATMA1,Package_TO_SOT_SMD:Infineon_PG-HSOF-8-1,Motor-bus switch
+power,R38,4.7R 1%,Resistor_SMD:R_0603_1608Metric,Motor-bus switch
+power,Q7,IPT015N10N5ATMA1,Package_TO_SOT_SMD:Infineon_PG-HSOF-8-1,Motor-bus switch
+power,R39,4.7R 1%,Resistor_SMD:R_0603_1608Metric,Motor-bus switch
+power,Q8,IPT015N10N5ATMA1,Package_TO_SOT_SMD:Infineon_PG-HSOF-8-1,Motor-bus switch
+power,R40,4.7R 1%,Resistor_SMD:R_0603_1608Metric,Motor-bus switch
+power,Q9,IPT015N10N5ATMA1,Package_TO_SOT_SMD:Infineon_PG-HSOF-8-1,Motor-bus switch
+power,R41,4.7R 1%,Resistor_SMD:R_0603_1608Metric,Motor-bus switch
+power,Q10,IPT015N10N5ATMA1,Package_TO_SOT_SMD:Infineon_PG-HSOF-8-1,Motor-bus switch
+power,R42,4.7R 1%,Resistor_SMD:R_0603_1608Metric,Motor-bus switch
+power,U10,LTC7001EMSE#PBF,Package_SO:MSOP-10-1EP_3x3mm_P0.5mm_EP1.68x1.88mm,Motor-bus switch
+power,R24,22R 1%,Resistor_SMD:R_0603_1608Metric,Motor-bus switch
+power,R25,10k 1%,Resistor_SMD:R_0603_1608Metric,Motor-bus switch
+power,D4,BZT52C15-7-F,Diode_SMD:D_SOD-123,Motor-bus switch
+power,C30,2.2u 25V X7R,Capacitor_SMD:C_0805_2012Metric,Motor-bus switch
+power,R49,130k 1%,Resistor_SMD:R_0603_1608Metric,Motor-bus switch
+power,D5,B5100-13-F,Diode_SMD:D_SMC,Motor-bus switch
+power,C27,1u 25V X7R,Capacitor_SMD:C_0603_1608Metric,Motor-bus switch
+power,C28,100n 25V X7R,Capacitor_SMD:C_0603_1608Metric,Motor-bus switch
+power,R12,10k 1%,Resistor_SMD:R_0603_1608Metric,Motor-bus switch
+power,Q2,IRFR9120NTRPBF,Package_TO_SOT_SMD:TO-252-2,Precharge
+power,D2,BZT52C12-7-F,Diode_SMD:D_SOD-123,Precharge
+power,R27,47k 1%,Resistor_SMD:R_0603_1608Metric,Precharge
+power,R28,4.7k 1%,Resistor_SMD:R_1206_3216Metric,Precharge
+power,Q3,MMBTA42LT1G,Package_TO_SOT_SMD:SOT-23,Precharge
+power,R29,4.7k 1%,Resistor_SMD:R_0603_1608Metric,Precharge
+power,R30,47k 1%,Resistor_SMD:R_0603_1608Metric,Precharge
+power,Q4,MMBT3904LT1G,Package_TO_SOT_SMD:SOT-23,Precharge
+power,R31,10k 1%,Resistor_SMD:R_0603_1608Metric,Precharge
+power,R32,47k 1%,Resistor_SMD:R_0603_1608Metric,Precharge
+power,R13,10k 1%,Resistor_SMD:R_0603_1608Metric,Precharge
+power,D1,STTH2R06A,Diode_SMD:D_SMA,Precharge
+power,R43,47R 35W D2TO035C47R00FTE3,Package_TO_SOT_SMD:TO-263-2,Precharge
+power,F1,125A 58V BF1 142.5631.6122,Onboard:Fuse_Littelfuse_BF1_M5,Fuses and outputs
+power,P1,Ring lug M5 8 AWG: arm l +,,Fuses and outputs
+power,F2,125A 58V BF1 142.5631.6122,Onboard:Fuse_Littelfuse_BF1_M5,Fuses and outputs
+power,P2,Ring lug M5 8 AWG: arm r +,,Fuses and outputs
+power,F3,60A 58V BF1 142.5631.5602,Onboard:Fuse_Littelfuse_BF1_M5,Fuses and outputs
+power,P3,Ring lug M5 10 AWG: leg l +,,Fuses and outputs
+power,F4,60A 58V BF1 142.5631.5602,Onboard:Fuse_Littelfuse_BF1_M5,Fuses and outputs
+power,P4,Ring lug M5 10 AWG: leg r +,,Fuses and outputs
+power,F5,20A 72V 0456020.ER,Onboard:Fuse_Littelfuse_456_20-30A,Fuses and outputs
+power,F6,10A 0451010.MRL,Fuse:Fuse_Littelfuse-NANO2-451_453,Fuses and outputs
+power,T3,M5 press-fit stud: arms - (2 x 8 AWG lugs),MountingHole:MountingHole_5.3mm_M5_Pad_Via,Fuses and outputs
+power,T4,M5 press-fit stud: legs - (2 x 10 AWG lugs),MountingHole:MountingHole_5.3mm_M5_Pad_Via,Fuses and outputs
+power,J8,XT60PW-M waist,Connector_AMASS:AMASS_XT60PW-M_1x02_P7.20mm_Horizontal,Fuses and outputs
+power,J7,XT30PW-M DC-DC in,Connector_AMASS:AMASS_XT30PW-M_1x02_P2.50mm_Horizontal,Fuses and outputs
+power,W1,Soldered lead 0.25 mm2,Connector_Wire:SolderWire-0.25sqmm_1x01_D0.65mm_OD1.7mm,Logic supply
+power,W2,Soldered lead 0.25 mm2,Connector_Wire:SolderWire-0.25sqmm_1x01_D0.65mm_OD1.7mm,Logic supply
+power,U1,LMR36015ARNXR,Package_DFN_QFN:Texas_RNX0012C_VQFN-14-11-1EP_2x3mm_P0.5mm_EP0.25x1.825mm,Logic supply
+power,C1,4.7u 100V X7R,Capacitor_SMD:C_1210_3225Metric,Logic supply
+power,C2,220n 100V X7R,Capacitor_SMD:C_0805_2012Metric,Logic supply
+power,C3,220n 100V X7R,Capacitor_SMD:C_0805_2012Metric,Logic supply
+power,C4,100n 16V X7R,Capacitor_SMD:C_0603_1608Metric,Logic supply
+power,C5,1u 10V X7R,Capacitor_SMD:C_0603_1608Metric,Logic supply
+power,L1,XAL5030-153MEC,Inductor_SMD:L_Coilcraft_XAL5030-XXX,Logic supply
+power,C6,22u 16V X5R,Capacitor_SMD:C_1206_3216Metric,Logic supply
+power,C7,22u 16V X5R,Capacitor_SMD:C_1206_3216Metric,Logic supply
+power,C8,22u 16V X5R,Capacitor_SMD:C_1206_3216Metric,Logic supply
+power,R1,100k 1%,Resistor_SMD:R_0603_1608Metric,Logic supply
+power,R2,24.9k 1%,Resistor_SMD:R_0603_1608Metric,Logic supply
+power,C9,20p C0G,Capacitor_SMD:C_0603_1608Metric,Logic supply
+power,U2,TLV75533PDBVR,Package_TO_SOT_SMD:SOT-23-5,Logic supply
+power,C10,1u 10V X7R,Capacitor_SMD:C_0603_1608Metric,Logic supply
+power,C11,2.2u 10V X7R,Capacitor_SMD:C_0603_1608Metric,Logic supply
+power,U3,STM32G0B1KBU6,Package_DFN_QFN:QFN-32-1EP_5x5mm_P0.5mm_EP3.45x3.45mm,MCU
+power,C12,100n 16V X7R,Capacitor_SMD:C_0402_1005Metric,MCU
+power,C13,100n 16V X7R,Capacitor_SMD:C_0402_1005Metric,MCU
+power,C14,4.7u 10V X7R,Capacitor_SMD:C_0805_2012Metric,MCU
+power,C15,100n 16V X7R,Capacitor_SMD:C_0603_1608Metric,MCU
+power,R3,10k 1%,Resistor_SMD:R_0603_1608Metric,MCU
+power,TP1,Probe 3V3,TestPoint:TestPoint_Pad_D1.0mm,MCU
+power,TP2,Probe GND,TestPoint:TestPoint_Pad_D1.0mm,MCU
+power,TP3,Probe SWDIO,TestPoint:TestPoint_Pad_D1.0mm,MCU
+power,TP4,Probe SWCLK,TestPoint:TestPoint_Pad_D1.0mm,MCU
+power,TP5,Probe NRST,TestPoint:TestPoint_Pad_D1.0mm,MCU
+power,Y1,ASE-8.000MHZ-LC-T,Oscillator:Oscillator_SMD_Abracon_ASE-4Pin_3.2x2.5mm,MCU
+power,C16,100n 16V X7R,Capacitor_SMD:C_0603_1608Metric,MCU
+power,R4,100k 0.1%,Resistor_SMD:R_0603_1608Metric,Pack and bus voltage
+power,R5,100k 0.1%,Resistor_SMD:R_0603_1608Metric,Pack and bus voltage
+power,R6,10k 0.1%,Resistor_SMD:R_0603_1608Metric,Pack and bus voltage
+power,C18,10n C0G,Capacitor_SMD:C_0603_1608Metric,Pack and bus voltage
+power,R7,100k 0.1%,Resistor_SMD:R_0603_1608Metric,Pack and bus voltage
+power,R8,100k 0.1%,Resistor_SMD:R_0603_1608Metric,Pack and bus voltage
+power,R9,10k 0.1%,Resistor_SMD:R_0603_1608Metric,Pack and bus voltage
+power,C19,10n C0G,Capacitor_SMD:C_0603_1608Metric,Pack and bus voltage
+power,U5,TPS7A4001DGNR,Package_SO:MSOP-8-1EP_3x3mm_P0.65mm_EP1.68x1.88mm,"Brake chopper (51.0 V on, 50.6 V off)"
+power,C20,2.2u 100V X7R,Capacitor_SMD:C_1210_3225Metric,"Brake chopper (51.0 V on, 50.6 V off)"
+power,C21,22u 25V X7R,Capacitor_SMD:C_1210_3225Metric,"Brake chopper (51.0 V on, 50.6 V off)"
+power,R15,84.5k 1%,Resistor_SMD:R_0603_1608Metric,"Brake chopper (51.0 V on, 50.6 V off)"
+power,R16,10k 1%,Resistor_SMD:R_0603_1608Metric,"Brake chopper (51.0 V on, 50.6 V off)"
+power,U6,TLV76050DBZR,Package_TO_SOT_SMD:SOT-23,"Brake chopper (51.0 V on, 50.6 V off)"
+power,C22,1u 16V X7R,Capacitor_SMD:C_0603_1608Metric,"Brake chopper (51.0 V on, 50.6 V off)"
+power,C23,1u 16V X7R,Capacitor_SMD:C_0603_1608Metric,"Brake chopper (51.0 V on, 50.6 V off)"
+power,U7,LM4040A25IDBZR,Package_TO_SOT_SMD:SOT-23,"Brake chopper (51.0 V on, 50.6 V off)"
+power,R17,4.7k 1%,Resistor_SMD:R_0603_1608Metric,"Brake chopper (51.0 V on, 50.6 V off)"
+power,U8,TLV3201AIDBVR,Package_TO_SOT_SMD:SOT-23-5,"Brake chopper (51.0 V on, 50.6 V off)"
+power,C24,100n 16V X7R,Capacitor_SMD:C_0603_1608Metric,"Brake chopper (51.0 V on, 50.6 V off)"
+power,R18,42.7k 0.1%,Resistor_SMD:R_0603_1608Metric,"Brake chopper (51.0 V on, 50.6 V off)"
+power,R19,42.7k 0.1%,Resistor_SMD:R_0603_1608Metric,"Brake chopper (51.0 V on, 50.6 V off)"
+power,R20,4.42k 0.1%,Resistor_SMD:R_0603_1608Metric,"Brake chopper (51.0 V on, 50.6 V off)"
+power,R21,1.07M 0.1%,Resistor_SMD:R_0603_1608Metric,"Brake chopper (51.0 V on, 50.6 V off)"
+power,U9,UCC27517DBVR,Package_TO_SOT_SMD:SOT-23-5,"Brake chopper (51.0 V on, 50.6 V off)"
+power,C25,1u 16V X7R,Capacitor_SMD:C_0603_1608Metric,"Brake chopper (51.0 V on, 50.6 V off)"
+power,C26,100n 16V X7R,Capacitor_SMD:C_0603_1608Metric,"Brake chopper (51.0 V on, 50.6 V off)"
+power,R22,10R 1%,Resistor_SMD:R_0603_1608Metric,"Brake chopper (51.0 V on, 50.6 V off)"
+power,R23,10k 1%,Resistor_SMD:R_0603_1608Metric,"Brake chopper (51.0 V on, 50.6 V off)"
+power,Q11,IPT015N10N5ATMA1,Package_TO_SOT_SMD:Infineon_PG-HSOF-8-1,"Brake chopper (51.0 V on, 50.6 V off)"
+power,D3,B5100-13-F,Diode_SMD:D_SMC,"Brake chopper (51.0 V on, 50.6 V off)"
+power,J9,XT30PW-M brake resistor 2.2R,Connector_AMASS:AMASS_XT30PW-M_1x02_P2.50mm_Horizontal,"Brake chopper (51.0 V on, 50.6 V off)"
+power,C31,4.7u 100V X7R,Capacitor_SMD:C_1210_3225Metric,"Brake chopper (51.0 V on, 50.6 V off)"
+power,C32,4.7u 100V X7R,Capacitor_SMD:C_1210_3225Metric,"Brake chopper (51.0 V on, 50.6 V off)"
+power,J3,SM02B-SRSS-TB,Connector_JST:JST_SH_SM02B-SRSS-TB_1x02-1MP_P1.00mm_Horizontal,"Brake chopper (51.0 V on, 50.6 V off)"
+power,R10,10k 1%,Resistor_SMD:R_0603_1608Metric,"Brake chopper (51.0 V on, 50.6 V off)"
+power,J5,SM02B-SRSS-TB E-stop NC,Connector_JST:JST_SH_SM02B-SRSS-TB_1x02-1MP_P1.00mm_Horizontal,"E-stop, drive enable, power button"
+power,R44,10k 1%,Resistor_SMD:R_0603_1608Metric,"E-stop, drive enable, power button"
+power,R26,30.1k 1%,Resistor_SMD:R_0603_1608Metric,"E-stop, drive enable, power button"
+power,R14,10k 1%,Resistor_SMD:R_0603_1608Metric,"E-stop, drive enable, power button"
+power,R45,30.1k 1%,Resistor_SMD:R_0603_1608Metric,"E-stop, drive enable, power button"
+power,R46,10k 1%,Resistor_SMD:R_0603_1608Metric,"E-stop, drive enable, power button"
+power,R47,30.1k 1%,Resistor_SMD:R_0603_1608Metric,"E-stop, drive enable, power button"
+power,R48,10k 1%,Resistor_SMD:R_0603_1608Metric,"E-stop, drive enable, power button"
+power,J4,SM04B-SRSS-TB power button,Connector_JST:JST_SH_SM04B-SRSS-TB_1x04-1MP_P1.00mm_Horizontal,"E-stop, drive enable, power button"
+power,R11,10k 1%,Resistor_SMD:R_0603_1608Metric,"E-stop, drive enable, power button"
+power,J6,SM02B-SRSS-TB BMS wake,Connector_JST:JST_SH_SM02B-SRSS-TB_1x02-1MP_P1.00mm_Horizontal,"E-stop, drive enable, power button"
+power,H1,M3 standoff,MountingHole:MountingHole_3.2mm_M3,Mounting
+power,H2,M3 standoff,MountingHole:MountingHole_3.2mm_M3,Mounting
+power,H3,M3 standoff,MountingHole:MountingHole_3.2mm_M3,Mounting
+power,H4,M3 standoff,MountingHole:MountingHole_3.2mm_M3,Mounting
+power,J1,SM05B-SRSS-TB MCU R,Connector_JST:JST_SH_SM05B-SRSS-TB_1x05-1MP_P1.00mm_Horizontal,Links to MCU R and MCU L
+power,J2,SM02B-SRSS-TB MCU L,Connector_JST:JST_SH_SM02B-SRSS-TB_1x02-1MP_P1.00mm_Horizontal,Links to MCU R and MCU L

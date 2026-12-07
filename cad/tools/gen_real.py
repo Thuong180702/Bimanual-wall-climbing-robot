@@ -44,19 +44,28 @@ AL7075, STEEL, AL6061 = 2.81e-6, 7.85e-6, 2.70e-6     # kg / mm^3
 # ~3.5 kg (98.3 drawn -> ~101.8). Spread over every link in proportion to its mass (COMs kept).
 HARNESS = 3.5
 WAIST_BEARING = 0.35                                   # kg, crossed roller RB12016 class (locked spec 1)
-TOL, ANG = 0.6, 0.6                                    # visual tessellation, mm / rad
+# (2026-11-30) the bearings added round the drives since (drawn rings, their catalogue / estimated masses; no
+# collision geoms: each sits inside its link's own hull). Kaydon-class thin sections: steel rings ~70 % filled.
+BEARING_KG = {"KD045XP0": 0.35, "KD060XP0": 0.46, "RB5013": 0.27}
+# (2026-11-30 build audit) the linkages' supports per leg: 2 x HK3012 + IR, 2 x HK2512 + IR, 2 x 6004, 2 x GE16E,
+# 2 x GE10E, 2 x SI10E, 2 high-misalignment rod ends: ~0.35 kg, booked on the calf (ponytail: not split by link)
+LINKAGE_BEARINGS_KG = 0.15         # 2026-12-01: the ankle's only (2 x 6004, 2 x SI10E, 2 rod ends); hip roll and knee direct
+NO_GEOM = ("linkage bearings", "roll RB7013", "pitch RB7013", "knee RB7013", "forearm bearing KD045XP0", "forearm bearing nut", "wrist flexion bearing RB5013", "deviation bearing RB5013",
+           "wrist flexion torque pins", "deviation torque pins", "hip yaw bearing KD045XP0",
+           "finger ratchet", "finger pawl", "finger pawl pin", "finger pawl retainer", "finger latch spring", "finger latch solenoid", "MC115 readhead", "MRA115 ring", "encoder cap crank", "encoder cap foot", "MB080 readhead", "MRA080 ring")
+TOL, ANG = 1.0, 0.8                                    # visual tessellation, mm / rad (2026-11-30: coarser, a training model)
 
 # joint -> (catalogue key, linkage ratio, actuators, its gear ratio, body diameter mm for the rotor).
 # ponytail: a linkage's ratio is taken constant at its smallest over the range (hip roll 1.40,
-# knee 1.04, ankle 1.444 pitch / YFOOT/RC roll); joint-space limits, so the ankle's two motors
-# are not shared between its pitch and roll. Angle-dependent gears when the extremes matter.
-DRIVE = {"waist_yaw": ("EC-A8112-18", 1.0, 1, 18.0, 105), "shoulder_flexion": ("EC-A10020-24", 1.0, 1, 24.0, 124),
-         "shoulder_abduction": ("EC-A13720-11.4", 1.0, 1, 11.4, 170), "shoulder_rotation": ("EC-A13720-11.4", 1.0, 1, 11.4, 170),
-         "elbow": ("X15-450@48V", 1.0, 1, 20.25, 166), "forearm_roll": ("EC-A10020-12", 1.0, 1, 12.0, 124),
+# knee 1.11 (four-bar re-searched 2026-11-30), ankle nominal gear used for rotor inertia and damping).
+# The ankle's force ranges below account for the two shared crank motors and rod load.
+DRIVE = {"waist_yaw": ("EC-A8112-18", 1.0, 1, 18.0, 105), "shoulder_flexion": ("EC-A13720-11.4", 1.0, 1, 11.4, 170),
+         "shoulder_abduction": ("X15-450@48V", 1.0, 1, 20.25, 166), "shoulder_rotation": ("EC-A13720-11.4", 1.0, 1, 11.4, 170),
+         "elbow": ("X15-450@48V", 1.0, 1, 20.25, 166), "forearm_roll": ("AK80-64", 1.0, 1, 64.0, 98),
          "wrist_flexion": ("AKE90-8", 1.0, 1, 8.0, 107.5), "wrist_deviation": ("AKE90-8", 1.0, 1, 8.0, 107.5),
          "finger": ("AK60-39", 1.0, 1, 39.0, 79), "hip_yaw": ("EC-A8112-18", 1.0, 1, 18.0, 105),
-         "hip_roll": ("EC-A10020-24", 1.40, 1, 24.0, 124), "hip_pitch": ("EC-A13720-11.4", 1.0, 1, 11.4, 170),
-         "knee": ("EC-A13720-11.4", 1.04, 1, 11.4, 170), "ankle_pitch": ("AKE90-8", 1.444, 2, 8.0, 107.5),
+         "hip_roll": ("EC-A10020-24", 1.0, 1, 24.0, 124), "hip_pitch": ("EC-A10020-24", 1.0, 1, 24.0, 124),
+         "knee": ("EC-A10020-24", 1.0, 1, 24.0, 124), "ankle_pitch": ("AKE90-8", 1.40, 2, 8.0, 107.5),
          "ankle_roll": ("AKE90-8", K.YFOOT / K.RC, 2, 8.0, 107.5)}
 # position-servo stiffness: v2's (urdf/_gen_scene.KP) per N.m of the joint's peak torque, by role
 KP_PER_NM = {"waist_yaw": 800 / 72, "shoulder_flexion": 800 / 120, "shoulder_abduction": 800 / 120,
@@ -67,8 +76,9 @@ KP_PER_NM = {"waist_yaw": 800 / 72, "shoulder_flexion": 800 / 120, "shoulder_abd
 # the locked spec's leg ranges (deg, left; mirrored for the right about x and z). Hip pitch past -100
 # wants hip roll <= 15 and the ankle roll is -30..30 only with the toe down: ponytail, the narrower
 # toe-up roll range all the time, the hip coupling not modelled (the legs fold back, never past -100).
-LEG_RANGE = {"hip_yaw": (-45, 35), "hip_roll": (-20, 45), "hip_pitch": (-125, 30), "knee": (0, 135),
-             "ankle_pitch": (-50, 40), "ankle_roll": (-20, 25)}
+# Hip pitch -110 (was -125, 2026-11-30): the yaw bearing's cup meets the thigh past -110 at roll 0 (-105 at 15).
+LEG_RANGE = {"hip_yaw": (-45, 35), "hip_roll": (-20, 45), "hip_pitch": (-110, 30), "knee": (0, 125),
+             "ankle_pitch": K.PITCH_RANGE, "ankle_roll": K.ROLL_RANGE}
 LEG_BODIES = ("hip_yaw", "hip_roll", "thigh", "calf", "ankle", "foot")
 
 
@@ -85,9 +95,18 @@ def left_links():
     leg = lambda s: bd.Pos(0, P.HY, 0) * s                 # leg frame -> pelvis frame
     calf = lambda s: leg(bd.Pos(0, 0, T.ZKN) * s)          # calf frame -> pelvis frame
     act = lambda key, s: (s, ("kg", CAT[key][3]))
-    W = A.wrist_actuators()
+    from real import encoders as EN
+    W, WB, FL = A.wrist_actuators(), A.wrist_bearings(), A.finger_latch()
     cr = K.ankle_cranks(0.0, 0.0)
-    steel = lambda n: n.endswith("rod") or n in ("cross",)
+    steel = lambda n: n.endswith("rod") or "RB7013" in n or n == "cross"
+    def chest_density(name):
+        if name.startswith(("anchor retainer", "anchor dowel")):
+            return STEEL
+        return AL7075
+
+    chest_parts = TO.chest_parts()
+    extras = [n for n in chest_parts if n.startswith(("power ", "anchor "))]
+    chest_core = bd.Compound([p for n,p in chest_parts.items() if n not in extras])
     L = {
         "base_link": ((0, 0, 0), [
             ("pelvis", P.pelvis(), AL7075),
@@ -95,39 +114,64 @@ def left_links():
             ("waist bearing", P.waist_bearing(), ("kg", WAIST_BEARING)),
             ("hip yaw A8112 L",) + act("EC-A8112-18", leg(H.actuators()["yaw A8112"])),
             ("hip yaw A8112 R",) + act("EC-A8112-18", bd.mirror(leg(H.actuators()["yaw A8112"]), bd.Plane.XZ))]),
-        "torso_upper": ((0, 0, P.ZW), [("chest", TO.chest(), AL7075), ("head pedestal", TO.head_mount(), AL7075)]
-                        + [("shoulder A10020 " + s,) + act("EC-A10020-24", a) for s, a in TO.shoulder_actuators().items()]
+        "torso_upper": ((0, 0, P.ZW), [("chest", chest_core, AL7075), ("head pedestal", TO.head_mount(), AL7075)]
+                        + [(n, chest_parts[n], chest_density(n)) for n in extras]
+                        + [("shoulder A13720 " + s,) + act("EC-A13720-11.4", a) for s, a in TO.shoulder_actuators().items()]
                         + [(n, bd.Pos(*c) * bd.Box(*sz), ("kg", kg)) for n, (c, sz, kg) in TO.bay().items()]
                         + [(n, l, ("kg", TO.AIRY[2])) for n, l in TO.lidars().items()]
                         + [("guard tube", TO.cage()["guard tube"], AL6061), ("guard clamps", TO.cage()["guard clamps"], AL7075)]),
         "shoulder_L": ((0, TO.SY, TO.ZS), [("shoulder bracket", A.shoulder_bracket(), AL7075),
-                                           ("abduction A13720",) + act("EC-A13720-11.4", A.abduction_actuator())]),
+                                           ("abduction X15-450",) + act("X15-450@48V", A.abduction_actuator())]),
         "upper_arm_L": ((0, A.ABD_Y, TO.ZS), [("upper arm", A.upper_arm(), AL7075),
                                               ("rotation A13720",) + act("EC-A13720-11.4", A.rotation_actuator())]),
         "humerus_rot_L": ((0, A.ABD_Y, A.ROT_Z), [("humerus", A.humerus(), AL7075),
                                                   ("elbow X15-450",) + act("X15-450@48V", A.elbow_actuator())]),
-        "fore_arm_L": ((0, A.ABD_Y, A.ELB_Z), [("forearm", A.forearm(), AL7075),
-                                               ("forearm roll A10020-12",) + act("EC-A10020-12", A.roll_actuator())]),
-        "forearm_rot_L": ((0, A.ABD_Y, A.FR_Z), [("wrist link", A.wrist_link(), AL7075),
-                                                 ("wrist flexion AKE90-8",) + act("AKE90-8", W["wrist flexion"])]),
-        "wrist_L": ((0, A.ABD_Y, A.WZ), [("gimbal", A.gimbal(), AL7075),
-                                         ("wrist deviation AKE90-8",) + act("AKE90-8", W["wrist deviation"])]),
-        "wrist_dev_L": ((0, A.ABD_Y, A.WZ), [("hand", A.hand(), AL7075),
-                                             ("finger AK60-39",) + act("AK60-39", A.finger_actuator())]),
-        "hook_L": ((0, A.ABD_Y, A.FZ), [("hook", A.hook(), AL7075)]),
-        "hip_yaw_L": ((0, P.HY, 0), [(n, leg(s), STEEL if steel(n) else AL7075) if not n.endswith("act") else
-                                     (n,) + act("EC-A10020-24", leg(s)) for n, s in lp["yaw"].items()]),
-        "hip_roll_L": ((0, P.HY, 0), [(n, leg(s), AL7075) if not n.endswith("act") else
-                                      (n,) + act("EC-A13720-11.4", leg(s)) for n, s in lp["roll"].items()]),
+        "fore_arm_L": ((0, A.EY, A.ELB_Z), [("forearm", A.forearm(), AL7075),
+                                               ("MRA115 ring", EN.ring(*EN.ROLL), ("kg", 0.045)),
+                                               ("forearm roll AK80-64",) + act("AK80-64", A.roll_actuator()),
+                                               ("forearm bearing KD045XP0", A.forearm_bearing(), ("kg", BEARING_KG["KD045XP0"])),
+                                               ("forearm bearing nut", A.forearm_bearing_parts()["forearm bearing nut"], STEEL)]),
+        "forearm_rot_L": ((0, A.FY, A.FR_Z), [("wrist link", A.wrist_link(), AL7075),
+                                                 ("MB080 readhead", EN.head(*EN.WFL), ("kg", 0.004)),
+                                                 ("MC115 readhead", EN.head(*EN.ROLL), ("kg", 0.005)),
+                                                 ("wrist flexion AKE90-8",) + act("AKE90-8", W["wrist flexion"]),
+                                                 ("wrist flexion bearing RB5013", WB["wrist flexion bearing"][1], ("kg", BEARING_KG["RB5013"]))]),
+        "wrist_L": ((0, A.FY, A.WZ), [("gimbal", A.gimbal(), AL7075),
+                                         ("MB080 readhead", EN.head(*EN.WDEV), ("kg", 0.004)),
+                                         ("MRA080 ring", EN.ring(*EN.WFL), ("kg", 0.026)),
+                                         ("wrist deviation AKE90-8",) + act("AKE90-8", W["wrist deviation"]),
+                                         ("deviation bearing RB5013", WB["deviation bearing"][1], ("kg", BEARING_KG["RB5013"])),
+                                         ("wrist flexion torque pins", WB["wrist flexion torque pins"][1], STEEL)]),
+        "wrist_dev_L": ((0, A.FY, A.WZ), [("hand", A.hand(), AL7075),
+                                             ("MRA080 ring", EN.ring(*EN.WDEV), ("kg", 0.026)),
+                                             ("finger AK60-39",) + act("AK60-39", A.finger_actuator()),
+                                             ("gauge node", A.gauge_node(), ("kg", 0.012)),
+                                             ("deviation torque pins", WB["deviation torque pins"][1], STEEL),
+                                             ("finger pawl", FL["finger pawl"], STEEL), ("finger pawl pin", FL["finger pawl pin"], STEEL),
+                                             ("finger pawl retainer", FL["finger pawl retainer"], STEEL),
+                                             ("finger latch spring", FL["finger latch spring"], STEEL),
+                                             ("finger latch solenoid", FL["finger latch solenoid"], ("kg", 0.026))]),
+        "hook_L": ((0, A.FY, A.FZ), [("hook", A.hook(), AL7075), ("finger ratchet", A.finger_ratchet(), STEEL)]),
+        "hip_yaw_L": ((H.XY, P.HY, 0), [(n, leg(s), STEEL if steel(n) else AL7075) if not n.endswith("act") else
+                                     (n,) + act("EC-A10020-24", leg(s)) for n, s in lp["yaw"].items()]
+                      + [("hip yaw bearing KD045XP0", leg(bd.Pos(H.XY, 0, H.YB_Z0 + H.YB[2] / 2) * (bd.Cylinder(H.YB[1], H.YB[2]) -
+                                                                                                    bd.Cylinder(H.YB[0], H.YB[2] + 1))),
+                          ("kg", BEARING_KG["KD045XP0"]))]),
+        "hip_roll_L": ((0, P.HY, 0), [(n, leg(s), STEEL if steel(n) else AL7075) if not n.endswith("act") else
+                                      (n,) + act("EC-A10020-24", leg(s)) for n, s in lp["roll"].items()]),
         "thigh_L": ((0, P.HY, 0), [(n, leg(s), STEEL if steel(n) else AL7075) if not n.endswith("act") else
-                                   (n,) + act("EC-A13720-11.4", leg(s)) for n, s in lp["pitch"].items()]),
-        "calf_L": ((0, P.HY, T.ZKN), [("knee lever", leg(T.knee_lever()), AL7075), ("calf", calf(K.calf()), AL7075)]
+                                   (n,) + act("EC-A10020-24", leg(s)) for n, s in lp["pitch"].items()]),
+        "calf_L": ((0, P.HY, T.ZKN), [("calf", calf(K.calf()), AL7075),
+                                      ("encoder cap crank", calf(EN.cap(*EN.ANK_U[1:], flange=EN.CAP_CRANK)), AL7075),
+                                      ("linkage bearings", calf(bd.Pos(*K.MU[:1], 0, K.MU[1]) * bd.Box(10, 10, 10)), ("kg", LINKAGE_BEARINGS_KG))]
                    + [(n,) + act("AKE90-8", calf(a)) for n, a in K.actuators().items()]
                    + [("ankle crank " + k, calf(bd.Pos(M[0], 0, M[1]) * bd.Rot(0, cr[k][0], 0) * bd.Pos(-M[0], 0, -M[1]) * K.crank(k)), AL7075)
                       for k, M in (("U", K.MU), ("L", K.ML))]
-                   + [("ankle rod " + k, calf(K.rod(cr[k][1], cr[k][2])), STEEL) for k in "UL"]),
+                   + [("ankle rod " + k, calf(K.rod(cr[k][1], cr[k][2])), STEEL) for k in "UL"]
+                   + [("ankle support " + k, calf(K.ankle_support(k)), AL7075) for k in "UL"]),
         "ankle_L": ((0, P.HY, T.ZKN + K.AK[1]), [("cross", calf(K.cross()), STEEL)]),
-        "foot_L": ((0, P.HY, T.ZKN + K.AK[1]), [("foot", calf(K.foot()), AL7075)]),
+        "foot_L": ((0, P.HY, T.ZKN + K.AK[1]), [("foot", calf(K.foot()), AL7075),
+                           ("encoder cap foot", calf(EN.cap(*EN.ANK_R[1:])), AL7075)]),
     }
     return L
 
@@ -153,6 +197,14 @@ TREE = [  # (joint, parent, child, axis); right-side joints follow the left's
 
 
 # ------------------------------------------------------------------ mass properties, meshes
+def hidden(name):
+    """parts inside the robot (bay boards, bearings, pins, nuts, the gauge node): their mass counts, the visual
+    mesh leaves them out (the harness is never drawn, only spread as mass). Each link is drawn as ONE mesh, the
+    bolted parts of a link merged, as the published humanoid models do."""
+    return (name in NO_GEOM or name == "gauge node" or name == "waist bearing"
+            or (name in TO.bay() and name not in TO.EXTERNAL_BAY))
+
+
 def solid_props(shape, density):
     """(kg, COM mm, inertia about the COM kg mm^2) of a solid; density kg/mm^3 or ('kg', mass)"""
     g = GProp_GProps()
@@ -186,7 +238,7 @@ def cylinder_of(mesh):
 
 
 def is_actuator(name):
-    return any(k in name for k in ("A8112", "A10020", "A13720", "X15", "AKE90", "AK60", " act"))
+    return any(k in name for k in ("A8112", "A10020", "A13720", "X15", "AKE90", "AK60", "AK80-64", " act"))
 
 
 ROT_Z180 = np.diag([-1.0, -1.0, 1.0])
@@ -206,13 +258,14 @@ def build():
                 props.append((name, m, c, I))
                 mesh = mesh_of(shape, tmp)
                 mesh.vertices = (R.T @ (mesh.vertices - a).T).T / 1000.0     # link frame, m
-                vis.append(mesh)
-                if link.startswith("hook") or name in ("guard clamps",) or name in TO.bay() and "battery" not in name:
-                    continue                                       # hooks: v2's boxes; bay boards sit inside the chest
+                if not hidden(name):                                   # parts inside the shell: mass only, not drawn
+                    vis.append(mesh)
+                if link.startswith("hook") or name in ("guard clamps", "gauge node") or name in NO_GEOM or name in TO.bay() and name not in TO.EXTERNAL_BAY:
+                    continue                                       # hooks: v2's boxes; bay boards sit inside the chest, the gauge node on the hand
                 if name == "guard tube":
                     pts = [R.T @ (np.array(q) - a) / 1000.0 for q in TO.CAGE]
                     geoms += [("capsule", TO.TUBE[0] / 1000.0, p0, p1) for p0, p1 in zip(pts, pts[1:])]
-                elif "battery" in name:
+                elif name in TO.EXTERNAL_BAY:
                     c0, sz, _ = TO.bay()[name]
                     geoms.append(("box", np.array(sz) / 2000.0, R.T @ (np.array(c0) - a) / 1000.0))
                 elif is_actuator(name) or name in TO.LIDARS:
@@ -276,8 +329,10 @@ def occ_boxes(mesh, kmax=4):
         w = sum(float(np.prod(o.primitive.extents)) for o in obs)
         if w < 0.75 * vol:
             best, vol = obs, w
-    return [(o.primitive.extents / 2, o.primitive.transform[:3, 3].copy(), o.primitive.transform[:3, :3].copy())
-            for o in best]
+    # A surface-only cluster can be planar. MuJoCo requires positive box
+    # extents, including after the scene's 10 µm coordinate quantization.
+    return [(np.maximum(o.primitive.extents / 2, 1e-5), o.primitive.transform[:3, 3].copy(),
+             o.primitive.transform[:3, :3].copy()) for o in best]
 
 
 # ------------------------------------------------------------------ the scene
@@ -296,14 +351,25 @@ def drive(joint):
     key, n, k, gear, dia = DRIVE[role(joint)]
     pk, rated, speed, mass, src = CAT[key]
     rotor = 0.5 * (0.20 * mass) * (0.5 * dia / 2e3) ** 2           # urdf/_gen_scene.rotor_inertia's estimate
+    peak = K.JOINT_TORQUE_LIMIT.get(role(joint), k * pk * n)
+    # Scale the jointly feasible peak rectangle to the catalogue continuous motor torque.
+    continuous = peak * rated / pk if role(joint) in K.JOINT_TORQUE_LIMIT else k * rated * n
     return dict(motor=("%d x %s" % (k, key) if k > 1 else key) + (", linkage %.3f" % n if n != 1 else ""),
-                peak_Nm=k * pk * n, rated_Nm=k * rated * n, noload_rad_s=speed / n,
+                peak_Nm=peak, rated_Nm=continuous, noload_rad_s=speed / n,
                 armature=k * (gear * n) ** 2 * rotor, frictionloss=k * 0.8 * gear / 36.0 * n, source=src)
+
+
+# arm ranges that differ from v2's (deg, left): the elbow folds to -100 (2026-12-01 sweep, layout C: at -105 the
+# outboard L humerus meets the wrist link at every roll; past -95 with the forearm rolled <= -40 the wrist link meets
+# the rotation drive's face, left to the sim's self-collision)
+ARM_RANGE = {"elbow": (-100, 0)}
 
 
 def joint_range(joint, v2):
     import mujoco
     r = role(joint)
+    if r in ARM_RANGE:
+        return tuple(math.radians(v) for v in ARM_RANGE[r])
     if r in LEG_RANGE:
         lo, hi = LEG_RANGE[r]
         if "_R" in joint and r in ("hip_yaw", "hip_roll", "ankle_roll"):
@@ -351,12 +417,12 @@ def scene(links, drawn):
                 out.append('<geom class="col" type="box" size="%.5f %.5f %.5f" pos="%.5f %.5f %.5f"%s/>' % (*h, *c, cls))
                 occ.append(("box", h, c, np.array([1.0, 0, 0, 0])))
         if link.startswith("hook"):
-            # v2's two hook boxes, verbatim (spec.HOOK: thk 12, back 110, lip 40, width 65), and the finger output
-            out += ['<geom class="col" type="box" size="0.00600 0.03250 0.05500" pos="0.00000 0.00000 -0.05500"/>',
-                    '<geom class="col" type="box" size="0.02000 0.03250 0.00600" pos="0.02600 0.00000 -0.10400"/>',
+            # 14 mm shoe. Rung-contact faces at x=6 and z=-98 mm in hook axes.
+            out += ['<geom class="col" type="box" size="0.00700 0.03250 0.05600" pos="-0.00100 0.00000 -0.05600"/>',
+                    '<geom class="col" type="box" size="0.02000 0.03250 0.00700" pos="0.02600 0.00000 -0.10500"/>',
                     '<geom class="col" type="cylinder" size="0.02600" fromto="0 -0.015 0 0 0.015 0"/>']
-            occ += [("box", (0.006, 0.0325, 0.055), (0, 0, -0.055), np.array([1.0, 0, 0, 0])),
-                    ("box", (0.020, 0.0325, 0.006), (0.026, 0, -0.104), np.array([1.0, 0, 0, 0]))]
+            occ += [("box", (0.007, 0.0325, 0.056), (-.001, 0, -0.056), np.array([1.0, 0, 0, 0])),
+                    ("box", (0.020, 0.0325, 0.007), (0.026, 0, -0.105), np.array([1.0, 0, 0, 0]))]
         for i, (typ, sz, pos, q) in enumerate(occ):
             out.append('<site name="occ_%s_%d" type="%s" group="5" size="%s" pos="%.5f %.5f %.5f" quat="%.6f %.6f %.6f %.6f"/>'
                        % (link, i, typ, " ".join("%.5f" % v for v in sz), *pos, *q))

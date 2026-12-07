@@ -34,6 +34,7 @@
 #   snaps/           the policy every 50M steps: rl.curve scores them at home (the curve)
 #
 # Knobs, as environment variables:
+#     ROBOT=real (the real robot with legs, urdf/real; its climbs from rl.plan all first)
 #     HOURS=24 TOTAL=3000000000 ENVS=4096 SEED=0 EPISODES=50 MAX_FAILS=3 SCORE=1 WALLS=adr
 #     STALL=1800 (s without a PPO update before a trainer counts as hung)
 #     CKPT=<steps> (checkpoint interval; the trainer's own default, 1M, if unset)
@@ -96,8 +97,15 @@ trap '' HUP                          # a dropped SSH session must not end the ru
 mkdir -p "$RUN"
 deadline=$(( $(date +%s) + HOURS * 3600 ))
 say() { echo "[gpu_run $(date '+%F %T')] $*" | tee -a "$RUN/gpu_run.log"; }
+# which robot (rl.ROBOT): v2, the paper's, unless ROBOT=real. A run carried on refuses another
+# robot than its own (rl.train_ppo.check_robot)
+export ROBOT=${ROBOT:-v2}
+say "robot $($PY -c "import mujoco; from rl import SCENE, ROBOT
+m = mujoco.MjModel.from_xml_path(SCENE)
+r = next(i for i in range(m.nbody) if m.body_parentid[i] == 0 and m.body_jntnum[i] and m.jnt_type[m.body_jntadr[i]] == 0)
+print(f'{ROBOT}: {m.body_subtreemass[r]:.2f} kg, {m.nu} drives, {SCENE}')")"
 
-{ echo "== $(date)  HOURS=$HOURS TOTAL=$TOTAL ENVS=$ENVS SEED=$SEED WALLS=$WALLS FAMILIES=${FAMILIES:-all} DR=${DR:-1} ABLATE=${ABLATE:-} WEIGHTS=${WEIGHTS:-}"
+{ echo "== $(date)  ROBOT=$ROBOT HOURS=$HOURS TOTAL=$TOTAL ENVS=$ENVS SEED=$SEED WALLS=$WALLS FAMILIES=${FAMILIES:-all} DR=${DR:-1} ABLATE=${ABLATE:-} WEIGHTS=${WEIGHTS:-}"
   git rev-parse HEAD; git status --short
   echo "threads allowed: ulimit -u $(ulimit -u), cgroup pids.max $(cat /sys/fs/cgroup/pids.max 2>/dev/null || echo -)"
   nvidia-smi

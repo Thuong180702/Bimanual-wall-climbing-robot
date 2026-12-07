@@ -45,6 +45,22 @@ def _geom_verts(m, g):
     return v @ R.reshape(3, 3).T + m.geom_pos[g]
 
 
+def polytope(v):
+    """the bounding polytope of points v (module doc): face planes n.x <= d, its vertices, and
+    how far it stands proud of their hull at most"""
+    h = ConvexHull(v)                                # equations: n.x + off <= 0 inside
+    area = np.linalg.norm(np.cross(*(v[h.simplices[:, 1:]] - v[h.simplices[:, :1]]).transpose(1, 0, 2)), axis=1)
+    left, keep = list(np.argsort(-area)), []
+    while left:                                      # the biggest faces first
+        keep.append(h.equations[left[0], :3])
+        left = [i for i in left if h.equations[i, :3] @ keep[-1] < np.cos(COVER)]
+    n = np.array(keep)
+    d = (v @ n.T).max(0)
+    k = HalfspaceIntersection(np.c_[n, -d], v.mean(0)).intersections
+    proud = float((k @ h.equations[:, :3].T + h.equations[:, 3]).max())
+    return n, d, np.unique(np.round(k, 9), axis=0), proud
+
+
 class LegRig:
     """the leg geoms as arrays: vertices (G, V, 3) and face planes n.x <= d (G, F, 3), (G, F),
     in their bodies' frames, padded (a vertex repeated, a plane 0.x <= 1)"""
@@ -56,18 +72,9 @@ class LegRig:
         geoms = [g for g in range(src.ngeom) if src.geom_contype[g] & LEG]
         V, P, self.proud = [], [], 0.0
         for g in geoms:
-            v = _geom_verts(src, g)
-            h = ConvexHull(v)                                # equations: n.x + off <= 0 inside
-            area = np.linalg.norm(np.cross(*(v[h.simplices[:, 1:]] - v[h.simplices[:, :1]]).transpose(1, 0, 2)), axis=1)
-            left, keep = list(np.argsort(-area)), []
-            while left:                                      # the biggest faces first
-                keep.append(h.equations[left[0], :3])
-                left = [i for i in left if h.equations[i, :3] @ keep[-1] < np.cos(COVER)]
-            n = np.array(keep)
-            d = (v @ n.T).max(0)
-            k = HalfspaceIntersection(np.c_[n, -d], v.mean(0)).intersections
-            self.proud = max(self.proud, float((k @ h.equations[:, :3].T + h.equations[:, 3]).max()))
-            V.append(np.unique(np.round(k, 9), axis=0))
+            n, d, k, proud = polytope(_geom_verts(src, g))
+            self.proud = max(self.proud, proud)
+            V.append(k)
             P.append(np.c_[n, -d])
         nv, nf = max((len(v) for v in V), default=1), max((len(p) for p in P), default=1)
         self.body = np.array([m.body(src.body(src.geom_bodyid[g]).name).id for g in geoms], int)

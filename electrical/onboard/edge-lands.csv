@@ -1,0 +1,11 @@
+design,edge,start_mm,end_mm,depth_mm,body_margin_mm
+controller,x0,34.7,50.0,1.5,0.25
+controller,xmax,24.2,50.0,1.5,0.25
+controller,ymax,0.0,40.0,1.5,0.25
+wrist,xmax,2.7,20.0,1.5,0.25
+wrist,ymax,20.1,30.0,1.5,0.25
+ankle,xmax,16.7,20.0,1.5,0.25
+ankle,ymax,19.0,22.0,1.5,0.25
+power,x0,29.4,43.7,1.5,0.25
+power,x0,46.2,62.7,1.5,0.25
+power,xmax,18.4,32.7,1.5,0.25

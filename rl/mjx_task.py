@@ -58,8 +58,10 @@ import mujoco
 # were made without it. A V100 has no TF32, so there this changes nothing.
 jax.config.update('jax_default_matmul_precision', 'highest')
 from mujoco import mjx
+from mujoco.mjx._src import support as mjx_support    # jac: the hooks' Jacobians (climb_task.fuse_wrench)
 from .estimator import JOINTS, NU, THROAT_PT, MAG_WORLD
 from climbing_env import ClimbingEnv, GRIP_BAND, GRIP_SET
+from leg_guard import ModelLegGuard
 from . import SCENE, climb_task as ct, legs, lidar, rsi
 from .lessons import LESSONS, canon_axis, hang_qpos
 from .mjx_scene import N_RUNG, PARK, lesson_layout, model as scene_model, slots
@@ -266,6 +268,8 @@ class MjxClimb:
         self.s_t = np.stack([sen('ft_torque_' + s) for s in 'LR'])
         self.s_pad = np.array([m.sensor('grip_' + s).adr[0] for s in 'LR'])
         self.ft_site = np.array([m.site('s_ft_' + s).id for s in 'LR'])
+        self.arm_dof = np.array([[m.jnt_dofadr[m.joint(c % s).id] for c in ct.ARM] for s in 'LR'])
+        self.arm_j = np.array([[JOINTS.index(c % s) for c in ct.ARM] for s in 'LR'])
         self.hook = np.array([m.body('hook_' + s).id for s in 'LR'])
         self.base, self.torso = m.body('base_link').id, m.body('torso_upper').id
         self.slam = m.body(ct.SLAM_BODY).id          # what the SLAM reports the position of
@@ -283,6 +287,7 @@ class MjxClimb:
         # climb_task's leg rule (rl.legs): read off the full robot, whose leg geoms this model
         # need not carry; v2 has none, and then nothing is checked
         self.legs = legs.LegRig(m, mujoco.MjModel.from_xml_path(SCENE))
+        self.leg_guard = ModelLegGuard(m)
         d = mjx.make_data(self.mx)
         con = d._impl.contact
         assert (con.dim == 3).all(), "every pair is condim 3 (rl.mjx_scene._mix)"
@@ -486,12 +491,13 @@ class MjxClimb:
             d, ngt = carry
             c0 = ctrl0[np.array(FINGERS)]           # from the keyframe's own setpoint, as ClimbTask.reset
             ctrl = ctrl0.at[np.array(FINGERS)].set(c0 + (GRIP_SET - c0) * (i + 1) / n)
-            d = mjx.step(m, d.replace(ctrl=ctrl))
+            d = mjx.step(m, d.replace(ctrl=self.leg_guard.command(jp, d.qpos, ctrl)))   # as ClimbingEnv.step
             con, _ = self._contact(d)
             return (d, jp.where((con > 0.0).any(), 0.0, ngt + self.dt)), None
 
         (d, ngt), _ = jax.lax.scan(one, (d, jp.zeros(())), jp.arange(n))
-        return d, d.ctrl, ngt
+        # the setpoint asked for, not the one the leg guard let through: ClimbTask.reset's self.ctrl
+        return d, ctrl0.at[np.array(FINGERS)].set(GRIP_SET), ngt
 
     # ---- measurements -----------------------------------------------------------
     def _contact(self, d):
@@ -533,7 +539,7 @@ class MjxClimb:
         return (sen['pad'] > 20.0) & self._gripping(sen) & (fn > 12.0)
 
     def _touching(self, sen):
-        return (sen['pad'] > 2.0) & self._gripping(sen)
+        return (sen['pad'] > ct.TOUCH_N) & self._gripping(sen)
 
     # ---- the wall map (jp.argmin keeps the FIRST minimum, as climb_task's
     # `if d < best` loops over the rungs do) --------------------------------------
@@ -675,6 +681,19 @@ class MjxClimb:
         p = pos - R @ thr[side]
         return thr @ R.T + p, R @ base + p
 
+    def _fused(self, d, sen):
+        """climb_task.ClimbTask._fused: the real robot's hand sensors from its gauges and joint torques"""
+        f, t = [], []
+        for i in range(2):
+            site = self.ft_site[i]
+            jac_p, jac_r = mjx_support.jac(self.mxj, d, d.site_xpos[site], int(self.mc.site_bodyid[site]))
+            J = jp.concatenate([jac_p, jac_r], 1).T[:, self.arm_dof[i]]
+            r = d.qfrc_bias[self.arm_dof[i]] - sen['tau'][self.arm_j[i]]
+            fi, ti = ct.fuse_wrench(jp, J, r, d.site_xmat[site], sen['f'][i])
+            f.append(fi), t.append(ti)
+        f, t = jp.stack(f), jp.stack(t)
+        return {**sen, 'f': f, 't': t, 'pad': jp.sqrt(f[:, 0] ** 2 + f[:, 2] ** 2)}
+
     def _sense(self, T, st, d, w_sum, z):
         """climb_task._sense -> (state, what the sensors would read if perfect -- the
         reward's --, what they do read). `w_sum`: the gyro summed over the step's
@@ -685,6 +704,8 @@ class MjxClimb:
                          map_h=jp.where(fix, mh, st.map_h))
         true = self._sensors(d)
         sen = ct.sensed(true, z['sen'], st.bias)
+        if ct.FT_FUSED:
+            sen = self._fused(d, sen)
         dt = ct.FRAME_SKIP * self.dt
         first = st.k == 0
         Rf = jp.where(first & (st.wall.d0_row < len(LESSON_KEYS)),     # an rl.rsi start's: `start`
@@ -844,7 +865,8 @@ class MjxClimb:
         def sub(carry, i):
             d, flight, ngt, w, capped, leg = carry
             # with dr the servos hold the old setpoint for the episode's lag
-            d = mjx.step(m, d.replace(ctrl=jp.where(i < st.dyn['lag'], st.ctrl, ctrl) if self.dr else ctrl))
+            target = jp.where(i < st.dyn['lag'], st.ctrl, ctrl) if self.dr else ctrl
+            d = mjx.step(m, d.replace(ctrl=self.leg_guard.command(jp, d.qpos, target)))
             con, _ = self._contact(d)
             return (d, flight + ~(con > ct.HOLD_LOAD).any(),
                     jp.where((con > 0.0).any(), 0.0, ngt + self.dt),
@@ -855,6 +877,8 @@ class MjxClimb:
         (d, flight, ngt, w, capped, leg), _ = jax.lax.scan(
             sub, (st.d, jp.array(0), st.no_grip_t, jp.zeros(3), jp.array(0), jp.array(False)),
             jp.arange(ct.FRAME_SKIP))
+        if len(self.leg_guard.indices):
+            ctrl = ctrl.at[self.leg_guard.indices].set(d.ctrl[self.leg_guard.indices])
         return st._replace(d=d, ctrl=ctrl, no_grip_t=ngt), flight, w, capped, leg
 
     def _leg_touch(self, d, w):
@@ -1038,8 +1062,10 @@ class MjxClimb:
 
         def sub(carry, i):
             d, flight, ngt, w, capped, leg = carry
-            if self.dr:                  # `physics`'s lag, each env its own
-                d = d.replace(ctrl=jp.where((i < st.dyn['lag'])[:, None], st.ctrl, ctrl))
+            target = jp.where((i < st.dyn['lag'])[:, None], st.ctrl, ctrl) if self.dr else ctrl
+            if len(self.leg_guard.indices):
+                target = jax.vmap(lambda q, u: self.leg_guard.command(jp, q, u))(d.qpos, target)
+            d = d.replace(ctrl=target)
             d = one(st.wall, st.dyn, d)
             con, _, over = self._contacts(d)
             return (d, flight + ~(con > ct.HOLD_LOAD).any(-1),
@@ -1050,6 +1076,9 @@ class MjxClimb:
         z = jp.zeros(n, jp.int32)
         (d, flight, ngt, w, capped, leg), _ = jax.lax.scan(
             sub, (d, z, st.no_grip_t, jp.zeros((n, 3)), z, jp.zeros(n, bool)), jp.arange(ct.FRAME_SKIP))
+        if len(self.leg_guard.indices):
+            ids = self.leg_guard.indices
+            ctrl = ctrl.at[:, ids].set(d.ctrl[:, ids])
         st = st._replace(d=d, ctrl=ctrl, no_grip_t=ngt)
         con, on, _ = self._contacts(d)
 

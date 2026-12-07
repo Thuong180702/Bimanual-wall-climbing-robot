@@ -278,11 +278,26 @@ def _surface(m, g, step=0.01):
     return np.unique(np.round(p @ R.reshape(3, 3).T + m.geom_pos[g], 6), axis=0)
 
 
+def _obb(v):
+    """(pos, quat, half sizes) of the least-volume box round points v (trimesh's, a face of their
+    hull flush with one side); `_box`'s principal axes can be far off it"""
+    import trimesh
+    T, ext = trimesh.bounds.oriented_bounds(v)          # T takes v into the box's frame, centred
+    R = np.linalg.inv(T)[:3, :3].copy()
+    R[:, 2] *= np.sign(np.linalg.det(R))                 # right-handed
+    q = np.zeros(4)
+    mujoco.mju_mat2Quat(q, R.flatten())
+    return np.linalg.inv(T)[:3, 3].copy(), q, np.asarray(ext) / 2
+
+
 def _leg_boxes(m, body):
-    """a box round each of a leg link's collision geoms bigger than LEG_MIN (its bounding radius),
-    in the body's frame (each geom split by k-means into up to 3 boxes did no better)"""
+    """the least box round each of a leg link's collision geoms bigger than LEG_MIN (its bounding
+    radius), in the body's frame (each geom split by k-means into up to 3 boxes did no better).
+    The principal-axis box (`_box`) of the 2026-12-05 thighs met its mirror image 34 mm deep at
+    the stowed hang, the calves' 17 mm, where the hulls are 80 / 37 mm apart: MJX's hang then
+    pushed the hips 22 mrad off C's. The least ones stand 73 / 51 mm apart there"""
     b = m.body(body).id
-    return [_box(_surface(m, g)) for g in range(m.ngeom)
+    return [_obb(_surface(m, g)) for g in range(m.ngeom)
             if m.geom_bodyid[g] == b and m.geom_contype[g] & LEG and m.geom_rbound[g] > LEG_MIN]
 
 
@@ -300,12 +315,9 @@ def _round(m, boxes):
     """'body:tag' -> (geom type, pos, quat, size): what a rung can touch"""
     cap = mujoco.mjtGeom.mjGEOM_CAPSULE
     out = {}
-    for body in ('base_link', 'torso_upper'):          # a rod up each vertical edge
-        c, _, h = boxes[f'{body}:hull']
-        r = BODY_ROD
-        for i, (sx, sy) in enumerate(((1, 1), (1, -1), (-1, 1), (-1, -1))):
-            out[f'{body}:rod{i}'] = (cap, c + [sx * (h[0] - r), sy * (h[1] - r), 0.0],
-                                     np.array([1.0, 0, 0, 0]), [r, h[2] - r, 0.0])
+    for body in ('base_link', 'torso_upper'):          # a rod up each vertical edge (`_rods`)
+        for i, (c, a, r, h) in enumerate(_rods(m, body, boxes)):
+            out[f'{body}:rod{i}'] = (cap, c, _quat_z_to(a), [r, h, 0.0])
     for sd in SIDES:
         # Each hook plate is the box itself, drawn in rods of radius HOOK_EDGE lying
         # in its two broad faces: a comb of HOOK_COMB rods square to the rung across
@@ -367,6 +379,20 @@ def _round(m, boxes):
             for i, (c, a, r, h) in enumerate(_arm(m, f'{body}_{sd}')):
                 out[f'{body}_{sd}:arm{i}'] = (cap, c, _quat_z_to(a), [r, h, 0.0])
     return out
+
+
+def _rods(m, body, boxes=None, fitted=True):
+    """the body's (torso's, pelvis's) capsules, [(centre, axis, radius, half length)]: a rod up
+    each vertical edge of the box round its hulls -- or, on the real robot, those four moved where
+    a rung meets it (rl.mjx_fit): its torso's box reaches 364 mm back to the power shelves and
+    108 mm out (2026-12-05), and its front rods touched a row under the hang where the torso does
+    not, 8 % of the states against 3"""
+    if fitted and body in _fit():
+        return _arm(m, body)
+    c, _, h = (boxes or _boxes(_full()))[f'{body}:hull']
+    r, z = BODY_ROD, np.array([0.0, 0.0, 1.0])
+    return [(c + [sx * (h[0] - r), sy * (h[1] - r), 0.0], z, r, h[2] - r)
+            for sx, sy in ((1, 1), (1, -1), (-1, 1), (-1, -1))]
 
 
 def _arm(m, body, q=None, fitted=True):
@@ -552,7 +578,10 @@ def build(layout=None, n_rung=N_RUNG, wall2=True):
     spec = mujoco.MjSpec.from_file(SCENE)
     spec.modelname = 'mjx_' + (lesson_tag(layout['lesson']) if layout else 'robot')
     pitch = LESSONS[layout.get('hang', 1)].get('pitch', 0.0) if layout else 0.0
-    if pitch:                         # a free hang: the keyframe turned about the start rung
+    # a free hang: the keyframe turned about the start rung; and the real robot's hang on the
+    # lessons' grip pad (hang_with_pad), as rl.lessons.scene_xml writes its key 0 -- scene.xml's own
+    # key 0 is the bare hook's, 3 mrad off it, and the C hang then parted from MJX's by 9 mrad
+    if pitch or any(k.name == 'hang_with_pad' for k in spec.keys):
         spec.keys[0].qpos = list(hang_qpos(pitch))
     # absolute, so the XML can be read from anywhere, from a string included
     spec.meshdir = os.path.join(os.path.dirname(SCENE), spec.meshdir)
@@ -721,7 +750,7 @@ def main():
           f"collision geoms, {full.nmesh} of them meshes), {m.npair} contact pairs, "
           f"{m.nsensordata} sensor values (scene.xml {full.nsensordata})")
     assert np.allclose(m.body_mass, full.body_mass) and np.allclose(m.body_inertia, full.body_inertia)
-    assert np.allclose(m.key_qpos, full.key_qpos) and m.nu == full.nu
+    assert np.allclose(m.key_qpos[0], hang_qpos(), atol=1e-6) and m.nu == full.nu
     for k in sorted(LESSONS):
         e = ClimbingEnv(xml=c_path(k), success_z=1e9)
         e.reset()

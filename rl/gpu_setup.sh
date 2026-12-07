@@ -2,6 +2,7 @@
 # One-time setup of a Linux + NVIDIA box for the GPU path, from a fresh clone:
 #
 #     bash rl/gpu_setup.sh
+#     CPU_ONLY=1 bash rl/gpu_setup.sh     # a CPU box for the reference searches (rl.plan all)
 #
 # Asks nothing and needs no root. Builds .venv with Python 3.12 and every version in
 # requirements-gpu.txt (the file says why each one: a V100 needs JAX's CUDA 12 wheels
@@ -10,10 +11,13 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-command -v nvidia-smi >/dev/null || { echo "nvidia-smi not found: no NVIDIA driver on this machine"; exit 1; }
-nvidia-smi --query-gpu=name,driver_version,memory.total --format=csv,noheader
-drv=$(nvidia-smi --query-gpu=driver_version --format=csv,noheader | head -1 | cut -d. -f1)
-[ "$drv" -ge 525 ] || { echo "NVIDIA driver $drv: JAX's CUDA 12 wheels need >= 525"; exit 1; }
+# CPU_ONLY=1: a box with no GPU, for the reference searches alone (ROBOT=real python -m rl.plan all)
+if [ -z "${CPU_ONLY:-}" ]; then
+    command -v nvidia-smi >/dev/null || { echo "nvidia-smi not found: no NVIDIA driver on this machine"; exit 1; }
+    nvidia-smi --query-gpu=name,driver_version,memory.total --format=csv,noheader
+    drv=$(nvidia-smi --query-gpu=driver_version --format=csv,noheader | head -1 | cut -d. -f1)
+    [ "$drv" -ge 525 ] || { echo "NVIDIA driver $drv: JAX's CUDA 12 wheels need >= 525"; exit 1; }
+fi
 free_gb=$(df -Pk . | awk 'NR == 2 {print int($4 / 1048576)}')
 [ "$free_gb" -ge 20 ] || echo "WARNING: $free_gb GB free here; the environment takes ~12 GB and a run a few more"
 
@@ -60,6 +64,6 @@ print("jax", jax.__version__, jax.devices())
 print("torch", torch.__version__, "cuda" if torch.cuda.is_available() else "NO CUDA",
       torch.cuda.get_device_name(0) if torch.cuda.is_available() else "")
 EOF
-.venv/bin/python -m rl.hardware
+.venv/bin/python -m rl.hardware || [ -n "${CPU_ONLY:-}" ]
 echo "croc $(croc --version 2>&1 | awk '{print $3}') in ~/.local/bin -- at home the same: brew upgrade croc"
 echo "setup done. Next:  mkdir -p out && nohup bash rl/gpu_run.sh <run name> > out/<run name>.console 2>&1 &"

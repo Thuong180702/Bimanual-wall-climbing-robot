@@ -1,0 +1,4 @@
+(sym_lib_table
+	(version 7)
+	(lib (name "Onboard") (type "KiCad") (uri "${KIPRJMOD}/Onboard.kicad_sym") (options "") (descr "Onboard symbols"))
+)

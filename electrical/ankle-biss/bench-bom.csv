@@ -1,0 +1,6 @@
+reference,manufacturer_part,qty_per_bench_board,footprint
+U1 U2,THVD1451DR,2,SOIC-8 3.9x4.9 P1.27
+R1 R2,CRCW0603120RFKEA,2,0603 120 ohm 1%
+C1 C2,GRM188R71C104KA01D,2,0603 X7R 100 nF 16 V
+J1 J2,TSW-108-07-G-S,2,header 1x08 2.54 mm
+J3,TSW-107-07-G-S,1,header 1x07 2.54 mm

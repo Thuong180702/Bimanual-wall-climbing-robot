@@ -23,13 +23,13 @@ fingers included.
 
     python -m rl.climb_task   # smoke check: every lesson hangs stable, API runs
 """
-import functools
+import functools, json, os
 from fractions import Fraction
 import numpy as np, mujoco
 from .estimator import Estimator, JOINTS, NU, THROAT_PT, triad, rotvec
-from .lessons import LESSONS, xml_path, rung_segments, spec_of, canon_axis
+from .lessons import LESSONS, xml_path, rung_segments, spec_of, canon_axis, hang_qpos
 from climbing_env import ClimbingEnv, GRIP_BAND, GRIP_SET
-from . import ROBOT, legs, lidar
+from . import MODEL, ROBOT, legs, lidar
 
 FRAME_SKIP = 20          # sim steps per control step: 0.002 s x 20 = 25 Hz
 CONTROL_DT = FRAME_SKIP * 0.002   # s; scene.xml's timestep, asserted in ClimbTask
@@ -154,6 +154,38 @@ def wall_normals(m):
         k = 2 if m.geom_type[g] == mujoco.mjtGeom.mjGEOM_PLANE else int(np.argmin(m.geom_size[g]))
         out.append(R.reshape(3, 3)[:, k].copy())
     return out
+
+
+# --- the real robot's hand sensing (docs/superpowers/specs/2026-11-29-electrical-audit.md). It has
+# no wrist F/T: with the arm straight the hang load runs along the arm, and the joint torques see
+# none of it (the hook's 8-joint Jacobian has a singular value of 0.004 there, the next 0.35, along
+# the site's x-z, the hook's own plane). So each hook's neck is strain-gauged in that plane
+# (two bridges: f x and z, which also give `pad`), and the rest of the wrench (f y, all of t) is
+# solved from the arm's joint torques -- the motor currents, minus the model's bias forces.
+# v2 keeps its F/T and is unchanged.
+FT_FUSED = ROBOT == 'real'
+ARM = ('shoulder_%s_flexion', 'shoulder_%s_abduction', 'shoulder_%s_rotation', 'elbow_%s',
+       'forearm_%s_roll', 'wrist_%s_flexion', 'wrist_%s_deviation', 'finger_%s')
+GAUGE = np.array([1.0, 0.0, 1.0])   # the site-frame force axes the neck's gauges read
+FT_DAMP = 1e-4           # ridge on J J^T (m^2): the force along the arm stays the gauges' alone
+TOUCH_N = 8.0 if FT_FUSED else 2.0   # `pad` a touch: the gauges also carry the hook's own
+                         # 2.7 N and its swing (0.27 kg), which v2's throat pad does not
+if FT_FUSED:
+    # ponytail: torque from current is off by the gearbox's friction, ~1 % of peak white and 2 %
+    # a run (an assumed spread); the gauges' 1 N / 3 N drift likewise. Measure both on the bench.
+    _PEAK = np.array([json.load(open(os.path.join(MODEL, '_actuators.json')))['actuators'][j]['peak_Nm']
+                      for j in JOINTS])
+    SEN_SIG.update(tau=0.01 * _PEAK, f=1.0)
+    SEN_BIAS.update(tau=0.02 * _PEAK, f=3.0)
+
+
+def fuse_wrench(xp, J, r, R, f_gauge):
+    """(f, t) one hook's sensors read, site frame: the joint torques' least-squares wrench with
+    its in-plane force replaced by the gauges'. J (6, 8): the site's world Jacobian over ARM's
+    joints; r = their bias forces - sensed torques; R the site's world rotation. `xp`: numpy or
+    jax.numpy (rl.mjx_task calls it too)."""
+    w = xp.linalg.solve(J @ J.T + FT_DAMP * xp.eye(6), J @ r)
+    return GAUGE * f_gauge + (1.0 - GAUGE) * (-R.T @ w[:3]), -R.T @ w[3:]
 
 
 def episode_noise(n_rung):
@@ -312,9 +344,10 @@ ROUTE_STEP = 0.04        # m between the points each rung is sampled at for `rou
 HOP = 1.20               # m: the longest move ACROSS between two rungs a route may take
                          # -- family 9's widest gap (1.10), swung; family 5's break (1.80
                          # and up) is not one, so its route goes round, over the top --
-HOP_UP = {'v2': 0.65, 'real': 0.90}[ROBOT]   # ...and up or down: the static reach + 0.09 (urdf/_reach.py: v2
-                         # 0.56 m up; the real robot 0.81 with the 729 mm arm, its shoulders 225 mm out,
-                         # legs stowed), which
+HOP_UP = {'v2': 0.65, 'real': 0.79}[ROBOT]   # ...and up or down: the static reach + 0.09 (urdf/_reach.py: v2
+                         # 0.56 m up; the real robot 0.70, best of seeds 0-3 (0.655-0.707), at 116.09 kg
+                         # (2026-12-06, compact power: 0.655-0.697 with the rear shelf; 2026-12-05; the 2026-11-27 arm's best pose now rises 0.72 with the centre of
+                         # mass 10 mm under the anchor, not 50), legs stowed), which
                          # a swing does not stretch. A move fits when (across / HOP)^2 +
                          # (up / HOP_UP)^2 <= 1. With 1.2 m every way, a route took off from
                          # lesson 5's break 1.1 m ahead and 0.45 up, and a hook lifted
@@ -639,7 +672,20 @@ class ClimbTask:
         in the band. `_confirmed` asks for HOLD_LOAD-scale force, which a hook that
         has handed its weight to the other one no longer has -- but it has not gone
         anywhere, and its hold is still the map's best anchor."""
-        return bool(self.sen['pad']['LR'.index(side)] > 2.0 and self._in_band(side))
+        return bool(self.sen['pad']['LR'.index(side)] > TOUCH_N and self._in_band(side))
+
+    def _fused(self, sen):
+        """fuse_wrench for both hooks, from this state's Jacobians and bias forces -> (f, t, pad)"""
+        m, d = self.env.model, self.env.data
+        f, t = np.zeros((2, 3)), np.zeros((2, 3))
+        for i, s in enumerate('LR'):
+            dof = [m.jnt_dofadr[m.joint(c % s).id] for c in ARM]
+            site = m.site('s_ft_' + s).id
+            jp, jr = np.zeros((3, m.nv)), np.zeros((3, m.nv))
+            mujoco.mj_jacSite(m, d, jp, jr, site)
+            r = d.qfrc_bias[dof] - sen['tau'][[JOINTS.index(c % s) for c in ARM]]
+            f[i], t[i] = fuse_wrench(np, np.vstack([jp, jr])[:, dof], r, d.site_xmat[site].reshape(3, 3), sen['f'][i])
+        return f, t, np.hypot(f[:, 0], f[:, 2])
 
     def _normals(self, shapes):
         """standard normals in `shapes` (a dict, nested), zeros for noise=False"""
@@ -700,6 +746,8 @@ class ClimbTask:
         z = self.z = self._normals(STEP_NOISE)
         bias = self.ep_z['bias']
         self.sen = sensed(self.true, z['sen'], bias)
+        if FT_FUSED:
+            self.sen['f'], self.sen['t'], self.sen['pad'] = self._fused(self.sen)
         self.q, self.dq, self.tau = self.sen['q'], self.sen['dq'], self.sen['tau']
         self.imu_s = dict(accel=self.sen['acc'], gyro=self.sen['gyro'], mag=self.sen['mag'])
         if self._k == 0:                  # at rest the triad is right, as far as it reads
@@ -1230,6 +1278,9 @@ class ClimbTask:
         self._flight, self._leg_hit = 0, False
         for i in range(FRAME_SKIP):
             self.env.step(old if i < self.lag else self.ctrl)
+        if len(self.env.leg_guard.indices):
+            ids = self.env.leg_guard.indices
+            self.ctrl[ids] = self.env.data.ctrl[ids]
         self._sense()
         con = [self._contact(s) for s in 'LR']
         touch = np.array([c[0] for c in con])
@@ -1412,7 +1463,7 @@ def robot_check():
     assert m.nu == NU == len(JOINTS) == m.nq - 7, (m.nu, NU, m.nq)
     assert [m.joint(m.actuator_trnid[i][0]).name for i in range(m.nu)] == JOINTS
     from .walls import HY
-    mujoco.mj_resetDataKeyframe(m, d, 0)
+    d.qpos[:] = hang_qpos()        # the lessons' start (hang_with_pad on the real robot), not key 0
     mujoco.mj_kinematics(m, d)
     hy = [abs((d.body('hook_' + s).xpos + d.body('hook_' + s).xmat.reshape(3, 3) @ THROAT_PT)[1]) for s in 'LR']
     assert max(abs(h - HY) for h in hy) < 0.002, (hy, HY)        # walls lay the goals out from it
@@ -1434,8 +1485,31 @@ def robot_check():
     return NU
 
 
+def ft_check():
+    """the real robot's fused hand sensors (FT_FUSED), noise off, hanging 2 s: the gauges' in-plane
+    force is the site's own; the rest, solved from the joint torques, is off by the arm's dynamics
+    (M qacc, which the solve leaves out) -- the hang chatters at the hooks (the contact force
+    swings 460-850 N step to step, arm joints up to 100 rad/s^2), so one step reads up to 88 N
+    off (120.93 kg, 2026-12-05). Judged on the median over the second second, ~30 N / 2 N.m,
+    where a sign or frame slip would be hundreds every step"""
+    t = ClimbTask(1, noise=False)
+    t.reset()
+    df, dt = [], []
+    for k in range(50):
+        t.step(np.zeros(NU))
+        df.append(np.abs(t.sen['f'] - t.true['f']))
+        dt.append(np.abs(t.sen['t'] - t.true['t']))
+    df, dt = np.array(df[25:]), np.array(dt[25:])
+    mf, mt = np.median(df, 0).max(), np.median(dt, 0).max()
+    assert df[:, :, [0, 2]].max() < 1e-9 and mf < 40.0 and mt < 3.0, (np.median(df, 0), np.median(dt, 0))
+    print(f"fused hand sensing: gauges exact, joint-torque part off {mf:.0f} N / {mt:.1f} N.m (median, "
+          f"the 2nd s of the hang; one step up to {df.max():.0f} N / {dt.max():.1f} N.m)")
+
+
 def main():
     robot_check()
+    if FT_FUSED:
+        ft_check()
     # a robot with legs hangs every lesson both ways with them clear (rl.legs: a touch ends it)
     for k, mir in [(k, mir) for mir in ((False, True) if ROBOT == 'real' else (False,))
                    for k in sorted(LESSONS)]:
@@ -1932,7 +2006,9 @@ def main():
     # as SLAM_DRIFT_TAU says; on, hanging still, the anchor goes wherever that drift
     # takes it along the rung -- no filter averages a drift away, which is the point of
     # modelling one.
-    assert all(np.array_equal(t.sen[k], v) for k, v in t.true.items())
+    # (the real robot's hand sensors are solved, not read: ft_check holds them)
+    assert all(np.array_equal(t.sen[k], v) for k, v in t.true.items()
+               if not (FT_FUSED and k in ('f', 't', 'pad')))
     for n, (c, a, h) in t.segs.items():
         mc, ma, mh = t.map[n]
         assert (np.array_equal(ma, a) and np.linalg.norm(np.cross(mc - c, a)) < 1e-12

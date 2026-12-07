@@ -1,0 +1,6 @@
+route,poses,max_chord_mm,length_min_mm,length_max_mm,min_bend_radius_mm,radius_witness
+drop abduction,221,161.68,285.0,285.0,50.36,j1 -70
+drop deviation,221,129.28,170.0,170.0,35.49,wrist -25 0 finger 0
+gauge cable,221,76.29,170.0,170.0,36.12,wrist -12 0 finger 20
+loop roll,221,117.93,180.0,180.0,35.68,j5 5
+loop wrist,221,120.59,170.0,170.0,41.69,wrist 25 -30 finger 0

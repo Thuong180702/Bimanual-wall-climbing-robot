@@ -36,6 +36,6 @@ else
     echo "$NAME is not one of the paper's run names:"; sed -n '9,15p' "$0"; exit 1
 fi
 export FAMILIES TOTAL SEED ABLATE WEIGHTS WALLS SCORE=0 DR=1 HOURS=${HOURS:-72}
-echo "$NAME: FAMILIES=$FAMILIES TOTAL=$TOTAL SEED=$SEED WALLS=$WALLS ABLATE=${ABLATE:--} WEIGHTS=${WEIGHTS:--} HOURS=$HOURS"
+echo "$NAME: ROBOT=${ROBOT:-v2} FAMILIES=$FAMILIES TOTAL=$TOTAL SEED=$SEED WALLS=$WALLS ABLATE=${ABLATE:--} WEIGHTS=${WEIGHTS:--} HOURS=$HOURS"
 [ -z "${DRY:-}" ] || exit 0
 exec bash "$(dirname "$0")/gpu_run.sh" "$@"

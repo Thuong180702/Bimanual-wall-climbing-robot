@@ -145,3 +145,25 @@ IMU, F/T and pad noise with per-episode offsets, a wall map holding only what th
 Mid-360 have seen, and a lidar SLAM that drifts and is believed along a rung only where
 a wall faces that way (`slam/`). A checkpoint records which robot it learned, and a
 resume onto another is refused.
+
+### The real robot with legs (`ROBOT=real`, branch `legs-full-robot`)
+
+`ROBOT=real` puts every module here on `urdf/real/` (116.01 kg, 29 drives: v2's 17 and
+12 leg drives, `cad/tools/gen_real.py` from `cad/src/real/`); unset, everything is v2 as
+in the paper. Its reference climbs are its own, in `rl/fixtures/real/`, searched with
+the legs at STOW:
+
+```bash
+CPU_ONLY=1 bash rl/gpu_setup.sh                       # a box with many CPUs (no GPU needed)
+ROBOT=real nohup .venv/bin/python -m rl.plan all > out/plan_real.console 2>&1 &   # hours
+ROBOT=real .venv/bin/python -m rl.plan all --dry      # what it runs, in order
+# then rl/fixtures/real/ onto the GPU box, and there:
+bash rl/gpu_setup.sh
+ROBOT=real FAMILIES=1-7 nohup bash rl/gpu_run.sh real1 > out/real1.console 2>&1 &
+```
+
+`rl.plan all` searches families 3-6's climbs (`rl.plan.CAMPAIGN`), each warm-started
+from the one below it once that is found, keeps each plan's lowest-hill chain that
+replays, mirrors families 5-6 (searching the mirrored plan if the mirror fails), and
+builds `rl.rsi`'s table. A stopped campaign carries on where it was. A family without
+climbs (7, or any the search did not find) learns from the hang.

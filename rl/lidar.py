@@ -36,9 +36,11 @@ blocked by it.
 Arithmetic only, `xp` = numpy or jax.numpy, so `rl.climb_task` and `rl.mjx_task`
 run the same lines.
 
-    python -m rl.lidar        # every lesson's start against MuJoCo's own rays (v2: 96.3 %)
+    python -m rl.lidar        # every lesson's start against MuJoCo's own rays (v2: 96.3 %, real 95.8)
 """
+import functools
 import numpy as np, mujoco
+from . import ROBOT
 
 NAMES = ('lidar_head_front', 'lidar_head_back', 'lidar_chest', 'lidar_back')
 FOV_COS = (float(np.cos(np.radians(90.0 + 7.0))), float(np.cos(np.radians(90.0 - 52.0))))
@@ -49,6 +51,9 @@ K = 32                   # cells per rung: 1.1 cm on the shortest (0.35 m), 15 o
 # the real robot's three RoboSense Airy (cad/tools/lidar_airy_study.py): hemispherical, everything
 # within 90 deg of its axis (no blind cone), 0.1-30 m at 10 % reflectivity, 10 Hz
 AIRY_FOV_COS, AIRY_RANGE = (0.0, 1.0), (0.10, 30.0)
+# the real robot's boxes are cut by their hull's faces (`_clips`); v2's are as they were
+CLIP = ROBOT == 'real'
+CUTS = 8                 # planes a box keeps at most (95.8 % of cells; 4: 93.6, 16: 95.8)
 BIG = 1e9
 _EPS = 1e-12
 
@@ -75,6 +80,48 @@ class Rig:
         self.cap_size = m.site_size[self.cap][:, :2].copy()     # radius, half length
         self.cyl_size = m.site_size[self.cyl][:, :2].copy()
         self.box_size = m.site_size[self.box].copy()            # half sizes
+        self.box_n, self.box_d = _clips(self.box, m) if CLIP else (np.zeros((len(self.box), 0, 3)),
+                                                                   np.zeros((len(self.box), 0)))
+
+
+def _clips(box, m):
+    """(B, CUTS, 3), (B, CUTS): planes n.x <= d in each box site's frame, the faces of the hull the
+    box came from (rl.legs.polytope, of the full robot's: rl.mjx_scene's model has no hulls) that
+    cut the box's corners off, deepest first, padded with 0.x <= 1. A box round a k-means piece of
+    a part (cad/tools/gen_real.occ_boxes) stands out of the part's hull at its corners, 1-23 % of
+    its volume, and there it hid rung cells the hull does not: 118 of 736 at the real robot's
+    lesson starts (2026-12-05), every one by the humerus's box or the hand's; cut, 31"""
+    from . import SCENE
+    from .legs import polytope, _geom_verts
+    src = _full_model(SCENE)
+    hulls = {}                                       # body -> [(n, d)] in its frame
+    for g in range(src.ngeom):
+        if src.geom_type[g] == mujoco.mjtGeom.mjGEOM_MESH and (src.geom_contype[g] or src.geom_conaffinity[g]):
+            n, d, _, _ = polytope(_geom_verts(src, g))
+            hulls.setdefault(int(src.geom_bodyid[g]), []).append((n, d))
+    corner = np.array([[i, j, k] for i in (-1, 1) for j in (-1, 1) for k in (-1, 1)], float)
+    u = np.random.default_rng(0).random((500, 3)) * 2.0 - 1.0
+    N, D = np.zeros((len(box), CUTS, 3)), np.ones((len(box), CUTS))
+    for b, i in enumerate(box):
+        si = src.site(m.site(i).name).id
+        R = np.zeros(9)
+        mujoco.mju_quat2Mat(R, src.site_quat[si])
+        R, c, e = R.reshape(3, 3), src.site_pos[si], src.site_size[si]
+        cand = hulls.get(int(src.site_bodyid[si]), [])
+        if not cand:
+            continue
+        pts = (u * e) @ R.T + c                      # the box's own volume, body frame
+        n, d = max(cand, key=lambda h: ((pts @ h[0].T) <= h[1] + 1e-6).all(1).sum())
+        ns, ds = n @ R, d - n @ c                    # into the box's frame
+        cut = ((corner * e) @ ns.T - ds).max(0)      # how far its furthest corner is past each
+        for j, f in enumerate([f for f in np.argsort(-cut) if cut[f] > 1e-3][:CUTS]):
+            N[b, j], D[b, j] = ns[f], ds[f]
+    return N, D
+
+
+@functools.lru_cache(maxsize=None)
+def _full_model(path):
+    return mujoco.MjModel.from_xml_path(path)
 
 
 def _cyl(xp, o, u, c, ax, h, r):
@@ -120,8 +167,9 @@ def _capsule(xp, o, u, c, ax, h, r):
     return t_in, t_out
 
 
-def _box(xp, o, u, c, R, b):
-    """slabs, in the box's frame (R: its columns, the box's axes in the world)"""
+def _box(xp, o, u, c, R, b, n=None, dd=None):
+    """slabs, in the box's frame (R: its columns, the box's axes in the world), then the box's
+    cut planes n.x <= dd in that frame (Cyrus-Beck; none when n has no columns)"""
     p = ((o - c)[..., None] * R).sum(-2)
     v = (u[..., None] * R).sum(-2)
     par = xp.abs(v) <= _EPS
@@ -130,7 +178,17 @@ def _box(xp, o, u, c, R, b):
     inside = xp.abs(p) <= b
     lo = xp.where(par, xp.where(inside, -BIG, BIG), xp.minimum(t0, t1))
     hi = xp.where(par, xp.where(inside, BIG, -BIG), xp.maximum(t0, t1))
-    return lo.max(-1), hi.min(-1)
+    lo, hi = lo.max(-1), hi.min(-1)
+    if n is None or n.shape[-2] == 0:
+        return lo, hi
+    s = (v[..., None, :] * n).sum(-1)                # (..., B, CUTS)
+    e = dd - (p[..., None, :] * n).sum(-1)
+    up, dn = s > _EPS, s < -_EPS
+    t = e / xp.where(up | dn, s, 1.0)
+    hi = xp.minimum(hi, xp.where(up, t, BIG).min(-1))
+    lo = xp.maximum(lo, xp.where(dn, t, -BIG).max(-1))
+    out = (~(up | dn) & (e < 0.0)).any(-1)           # along a plane, on its outside
+    return lo, xp.where(out, -BIG, hi)
 
 
 def cells(xp, c, a, h):
@@ -168,7 +226,8 @@ def visible(xp, rig, site_xpos, site_xmat, c, a, h, r, valid):
         blocked = blocked | block(*_cyl(xp, o, u, site_xpos[rig.cyl], ax,
                                         rig.cyl_size[:, 1], rig.cyl_size[:, 0]))
     if len(rig.box):
-        blocked = blocked | block(*_box(xp, o, u, site_xpos[rig.box], X[rig.box], rig.box_size))
+        blocked = blocked | block(*_box(xp, o, u, site_xpos[rig.box], X[rig.box], rig.box_size,
+                                        rig.box_n, rig.box_d))
     # the other rungs, as capsules; a slot not in use is nowhere
     other = valid[None, :] & ~xp.eye(len(h), dtype=bool)             # (N target, N occluder)
     blocked = blocked | block(*_capsule(xp, o, u, c, a, h, r), other[None, :, None, :])
