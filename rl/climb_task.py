@@ -27,7 +27,7 @@ import functools, json, os
 from fractions import Fraction
 import numpy as np, mujoco
 from .estimator import Estimator, JOINTS, NU, THROAT_PT, triad, rotvec
-from .lessons import LESSONS, xml_path, rung_segments, spec_of, canon_axis, hang_qpos
+from .lessons import LESSONS, fam, xml_path, rung_segments, spec_of, canon_axis, hang_qpos
 from climbing_env import ClimbingEnv, GRIP_BAND, GRIP_SET
 from . import MODEL, ROBOT, legs, lidar
 
@@ -1540,6 +1540,15 @@ def main():
     # on lesson 1, the leg geoms' true distance to every wall and rung (C MuJoCo's own, though
     # nothing collides them) is still positive the step before, and the end is a fall's
     if len(t.legs):
+        from .lessons import FACE, OUT as LESSON_DIR, scene_xml
+        if FACE > 0.5:            # the real robot's walls are out of its reach: the rule is tried on a
+            # wall 0.24 m behind the start rung, its hips 43 mm clear at the free hang (at v2's 6 cm the
+            # free-hanging body is through it)
+            spec = dict(LESSONS[1], walls=['    <geom name="wall_front" type="box" material="wall" '
+                                           'pos="0.730 0.00 0.50" size="0.05 4.00 3.00"/>'])
+            fp = f'{LESSON_DIR}/check_leg_wall.xml'
+            open(fp, 'w').write(scene_xml(spec, 'check_leg_wall'))
+            t = ClimbTask(1, visual=False, xml=fp, spec=spec)
         t.reset()
         m, d = t.env.model, t.env.data
         world = [g for g in range(m.ngeom) if m.geom(g).name.startswith(('wall_', 'rung_'))]
@@ -1629,12 +1638,19 @@ def main():
     shove = 0.23 * t.weight
     base = mujoco.mj_name2id(t.env.model, mujoco.mjtObj.mjOBJ_BODY, 'base_link')
     t.env.data.xfrc_applied[base] = [0, shove, 0, 0, 0, 0]
-    moved_while_held, held, n, slid, paid = 0.0, 0, 0, 0.0, 0.0
+    # Hanging free (the real robot: no wall to lean on, rl.lessons.FACE) the shove can hop the
+    # lighter hook off its rung and on again further along: a hand moved through the air, which
+    # the reward does pay (lift and place). Only what is banked over seated steps is the shove's.
+    moved_while_held, held, n, slid, paid, hop, was_off = 0.0, 0, 0, 0.0, 0.0, 0.0, 0.0
     prev = t._dist()
     for _ in range(150):
         _, r, te, tr, info = t.step(np.zeros(NU))
         slid += info['slide']
-        paid += info['bank']
+        if was_off or info['off']:
+            hop += info['bank']
+        else:
+            paid += info['bank']
+        was_off = info['off']
         now = t._dist()
         if info['off'] == 0:                    # both hooks seated this step
             moved_while_held += abs(prev - now)
@@ -1647,8 +1663,8 @@ def main():
     banked = paid + max(0.0, info['banked'])
     print(f"slide test: {shove:.0f} N along the rung, both hooks seated for {held}/{n} steps, "
           f"body moved {moved_while_held*1000:.0f} mm over those -- "
-          f"credited {banked*1000:+.1f} mm, loaded hooks dragged {slid*1000:.0f} mm "
-          f"and charged {K_SLIDE*slid:.2f}")
+          f"credited {banked*1000:+.1f} mm (+{hop*1000:.1f} mm for the hooks' hops), loaded hooks "
+          f"dragged {slid*1000:.0f} mm and charged {K_SLIDE*slid:.2f}")
     assert slid > 0.02 and 0.5 < slid / max(moved_while_held, 1e-9) < 2.0, (
         f"the hooks were dragged {moved_while_held*1000:.0f} mm under load but "
         f"K_SLIDE saw {slid*1000:.0f} mm")
@@ -1936,19 +1952,19 @@ def main():
     # training walls: 3/24 -> 21/24, as in MJX). Lesson 7: a front and a side rung.
     import os, re
     from .lessons import OUT
-    src = open(xml_path(7)).read()
+    src = open(xml_path(fam(7))).read()
     rev = re.sub(r'(<geom name="rung_[^"]*"[^>]*fromto=")([^"]*)"',
                  lambda g: g.group(1) + ' '.join(g.group(2).split()[3:] + g.group(2).split()[:3]) + '"', src)
     p = os.path.join(OUT, 'check_fromto_reversed.xml')
     open(p, 'w').write(rev)
     obs = []
     for xml in (None, p):
-        t = ClimbTask(7, xml=xml)
+        t = ClimbTask(fam(7), xml=xml)
         t.rng = np.random.default_rng(0)
         obs.append(t.reset()[0])
     dev = float(np.abs(obs[0] - obs[1]).max())
     assert rev != src and dev < 1e-6, f"the same rungs written end for end change the observation by {dev:.2e}"
-    print(f"axis test: lesson 7 with every rung written end for end observes the same ({dev:.1e})")
+    print(f"axis test: lesson {fam(7)} with every rung written end for end observes the same ({dev:.1e})")
 
     # SLAM keeps the anchor honest -- where it can. The loaded hook creeps along the rung
     # under a side load and the arm cannot see it: hang, then pull the body along the
@@ -1985,7 +2001,7 @@ def main():
     assert abs(crept) > 0.015, f"the pull crept the hook only {crept*1e3:.0f} mm; the test proves nothing"
     assert abs(flat - crept) < 0.4 * abs(crept), \
         f"on a flat wall the anchor moved with the creep ({flat*1e3:+.0f} of {crept*1e3:+.0f} mm): who told it?"
-    t, ax, stale, wander, crept = pull(7)
+    t, ax, stale, wander, crept = pull(fam(7))      # the corner
     # (the wander is the filtered attitude's ~1 deg on the lever from the anchor to
     # the base. That lever was 0.5 m; the real-actuator robot's arm is 116 mm longer
     # and its torso 104 mm taller, and with white SLAM noise on top the wander read
@@ -2021,7 +2037,7 @@ def main():
     e = np.array(e)
     rho = np.mean([np.corrcoef(e[:-1, i], e[1:, i])[0, 1] for i in range(3)])
     assert abs(e.std() / SLAM_SIG - 1.0) < 0.1 and abs(rho - SLAM_RHO) < 0.02, (e.std(), rho)
-    t = ClimbTask(7)                           # a corner: the SLAM sees along the rung
+    t = ClimbTask(fam(7))                      # a corner: the SLAM sees along the rung
     t.rng = np.random.default_rng(0)
     t.reset()
     stale = lambda: float((t._throat_true(t.anchor) - t.hold[t.anchor][1]) @ ax)
@@ -2046,7 +2062,7 @@ def main():
     # zone, whatever is there; from the hang every lesson's start rung is in the map; and a map only
     # grows -- a rung seen once stays, and one hidden behind the arms joins it once
     # the arms move.
-    t = ClimbTask(6, noise=False)
+    t = ClimbTask(fam(6), noise=False)
     t.reset()
     d, X = t.env.data, t.env.data.site_xmat.reshape(-1, 3, 3)
     import copy
@@ -2074,7 +2090,7 @@ def main():
     cov = lambda sn: ", ".join(f"{nm[5:]} {100 * v.mean():.0f} %" for nm, v in zip(t.segs, sn))
     assert t.seen.sum() > first.sum(), "150 steps of flailing showed the lidars nothing new"
     print(f"lidar test: blind {'along each axis and ' if t.rig.fov[1] < 1.0 else ''}inside 0.1 m; every lesson starts with its "
-          f"start rung mapped; lesson 6 from the hang: {cov(first)} -- after 6 s of flailing "
+          f"start rung mapped; lesson {fam(6)} from the hang: {cov(first)} -- after 6 s of flailing "
           f"{cov(t.seen)}")
 
     # Progress is measured at the rung. The win9 dive: the left hook off the end of
@@ -2106,7 +2122,7 @@ def main():
     # the NEAREST rung, a hook lifted off the start row toward the row above paid for
     # the first half of the way: gpu1 never lifted one past 28 mm on family 3, 0 % for
     # 90M steps. (Reached for along the straight line: the row stands out from the wall.)
-    t3 = ClimbTask(3)
+    t3 = ClimbTask(fam(3))
     t3.reset()
     edge3 = t3._route(t3._throat_true('L'))[1]   # the left hook's rung point...
     c3u, a3u, _ = t3.segs['rung_up1']
@@ -2129,20 +2145,20 @@ def main():
     # the staggered tiers and the corner, and 0.37 m for a hook lifted straight up at
     # the end of a row toward a tier past it.
     hills = []
-    for k in range(1, 10):
+    for k in LESSONS:
         tk = ClimbTask(k, visual=False)
         tk.reset()
-        hills += [(_hill(tk, i, 1.0 if k == 9 else 0.65), k, 'LR'[i]) for i in (0, 1)]
+        hills += [(_hill(tk, i, 1.0 if k == fam(9) else 0.65), k, 'LR'[i]) for i in (0, 1)]
     h, k, sd = max(hills)
     assert h < 0.01, f"lesson {k}, hand {sd}: the live cost climbs {h*1e3:.0f} mm on the way to its goal"
-    t6 = ClimbTask(6, visual=False)
+    t6 = ClimbTask(fam(6), visual=False)
     t6.reset()
     c6, a6, h6 = t6.segs['rung_start']
     end = c6 + (h6 - SEAT_IN) * (a6 if a6 @ (t6.goals[0] - c6) > 0 else -a6)   # the start row's last seat
     up = [t6._cost(end + np.array([0.0, 0.0, z]), 0) for z in (0.0, 0.05, 0.10, 0.20, 0.30, 0.40)]
-    assert all(b < a for a, b in zip(up, up[1:])), f"a hook lifted at lesson 6's row end is not paid: {np.round(up, 3)}"
+    assert all(b < a for a, b in zip(up, up[1:])), f"a hook lifted at lesson {fam(6)}'s row end is not paid: {np.round(up, 3)}"
     print(f"barrier test: along each lesson's shortest route, both hands, the live cost never climbs "
-          f"(worst {h*1e3:.1f} mm, lesson {k} {sd}); at lesson 6's row end a hook lifted 0.4 m toward the "
+          f"(worst {h*1e3:.1f} mm, lesson {k} {sd}); at lesson {fam(6)}'s row end a hook lifted 0.4 m toward the "
           f"tier past it is paid {up[0] - up[-1]:.2f}")
 
     # Progress must be paid for a supported reach, and for nothing else. Three ways

@@ -99,7 +99,7 @@ also lives. `rl.mjx_check` does that.
 """
 import hashlib, os
 import numpy as np, mujoco
-from . import SCENE
+from . import ROBOT, SCENE
 from .legs import LEG, wall_faces
 from .lessons import LESSONS, OUT, PAD, canon_axis, hang_qpos, lesson_tag, xml_path
 
@@ -370,8 +370,18 @@ def _round(m, boxes):
         rr = HOOK_EDGE
         for i in range(MOTOR_RODS):
             t = 2 * np.pi * i / MOTOR_RODS
-            mine = on & (np.abs(np.angle(np.exp(1j * (ang - t)))) <= np.pi / MOTOR_RODS)
-            lo, hi = min(-h, u[mine].min(initial=-h)), max(h, u[mine].max(initial=h))
+            d = np.angle(np.exp(1j * (ang - t)))
+            mine = on & (np.abs(d) <= np.pi / MOTOR_RODS)
+            if not mine.any() and (on & (d < 0)).any() and (on & (d > 0)).any():
+                # no corner of the hull in this rod's sector: it runs along the flat between the
+                # nearest corners either side, as far as both reach. The real robot's wrist is a
+                # 16-gon ring out to 145 mm, and 8 of its 24 rods stopped at the motor (34 mm):
+                # its rim met the rung where they ended, 8.8 % of a row's states on one robot only
+                sl = on & (np.abs(d - d[on & (d < 0)].max()) < 1e-6)
+                sr = on & (np.abs(d - d[on & (d > 0)].min()) < 1e-6)
+                lo, hi = min(-h, max(u[sl].min(), u[sr].min())), max(h, min(u[sl].max(), u[sr].max()))
+            else:
+                lo, hi = min(-h, u[mine].min(initial=-h)), max(h, u[mine].max(initial=h))
             out[f'wrist_dev_{sd}:rod{i}'] = (
                 cap, p + (lo + hi) / 2 * a + (r - rr) * (np.cos(t) * e1 + np.sin(t) * e2),
                 _quat_z_to(a), [rr, (hi - lo) / 2 - rr, 0.0])
@@ -481,14 +491,14 @@ def c_scene(lay, robot='simp'):
     the lesson scenes' own XML (rl.lessons: 4 decimals), so a climb found on it replays on
     exactly the rungs it was found on."""
     import tempfile
-    from .lessons import _rx, _ry, scene_xml
+    from .lessons import _rx, _ry, scene_xml, SIDE_X
     rungs = [(_ry(nm[5:], c[1] - h, c[1] + h, c[2], x=c[0]) if abs(a[1]) > 0.5 else
               _rx(nm[5:], c[0] - h, c[0] + h, c[2], y=c[1])) for nm, c, a, h, _ in lay['rungs']]
     walls = []
     for nm, p, n in lay['walls']:
         side = abs(n[1]) > 0.5                       # a side wall: thin along y
         c = np.asarray(p, float) - 0.05 * np.asarray(n, float)
-        pos, size = ((0.125, c[1], 0.50), (0.425, 0.05, 3.00)) if side else ((c[0], 0.0, 0.50), (0.05, 4.00, 3.00))
+        pos, size = ((SIDE_X[0], c[1], 0.50), (SIDE_X[1], 0.05, 3.00)) if side else ((c[0], 0.0, 0.50), (0.05, 4.00, 3.00))
         walls.append(f'    <geom name="{nm}" type="box" material="wall" pos="{pos[0]:.4f} {pos[1]:.4f} '
                      f'{pos[2]:.2f}" size="{size[0]:.3f} {size[1]:.2f} {size[2]:.2f}"/>')
     hang = lay.get('hang', 1)
@@ -560,6 +570,14 @@ def _pad(g):
     g.solref, g.solimp = PAD_PARAMS['solref'], PAD_PARAMS['solimp']
 
 
+# The real robot's walls stand out of its reach (rl.lessons.FACE), so nothing collides with them:
+# no pairs. A geom no pair names is dropped by C's discardvisual (ClimbTask's visual=False), which
+# would lose the walls (still wanted: SLAM, the legs' wall test) and renumber the robot's geoms
+# that only met walls against MJX's copy. Both carry a conaffinity bit no geom here has as its
+# contype: kept, and never in a contact, in C or MJX.
+WALL_KEEP = 1 << 7 if ROBOT == 'real' else 0
+
+
 def build(layout=None, n_rung=N_RUNG, wall2=True):
     """the MjSpec: the robot as MJX can collide it, N_RUNG rung slots, two wall planes.
 
@@ -616,7 +634,7 @@ def build(layout=None, n_rung=N_RUNG, wall2=True):
                 n += 1
                 if g.type == mujoco.mjtGeom.mjGEOM_CYLINDER:
                     motor.setdefault(body.name, g.name)
-            g.contype = g.conaffinity = 0
+            g.contype, g.conaffinity = 0, WALL_KEEP     # kept in C with no wall pair (WALL_KEEP)
             wall.append(g.name)
             if g.type == mujoco.mjtGeom.mjGEOM_MESH:
                 meshes.add(g.meshname)
@@ -669,7 +687,7 @@ def build(layout=None, n_rung=N_RUNG, wall2=True):
     for nm, p, q in (('wall_front', sl['front_pos'], sl['front_quat']),
                      (extra if layout else 'slot_wall', sl['wall_pos'], sl['wall_quat'])):
         spec.worldbody.add_geom(name=nm, type=mujoco.mjtGeom.mjGEOM_PLANE, pos=p, quat=q,
-                                size=[2.0, 2.0, 0.05], contype=0, conaffinity=0,
+                                size=[2.0, 2.0, 0.05], contype=0, conaffinity=WALL_KEEP,
                                 friction=[1.0, 0.005, 0.0001], rgba=[0.34, 0.36, 0.40, 1])
     world = [g.name for g in spec.worldbody.geoms]
     rungs, walls = world[:N_RUNG], world[N_RUNG:]
@@ -686,7 +704,8 @@ def build(layout=None, n_rung=N_RUNG, wall2=True):
     for w in rungs[:n_rung]:
         for r in rung:
             pair(r, w)
-    for w in walls[:2 if wall2 else 1]:
+    # the real robot's rungs stand out of its reach of every wall (rl.lessons.FACE): no wall pairs
+    for w in walls[:0 if ROBOT == 'real' else 2 if wall2 else 1]:
         for r in wall:
             pair(r, w)
     for a, b in SELF + [(motor[f'{a}_L'], motor[f'{b}_R']) for a in DISTAL for b in DISTAL]:

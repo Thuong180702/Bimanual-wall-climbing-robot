@@ -66,7 +66,7 @@ except ImportError as e:
 from . import SCENE, hardware, rsi, walls as W
 from .climb_task import CONTROL_DT
 from .estimator import NU
-from .lessons import LESSONS
+from .lessons import LESSONS, fam
 
 UNLOCK_AT = 0.70     # a family's gate: this success rate over its last WINDOW walls from the hang,
                      # and an ADR candidate's over WINDOW probes at it. Every family in the pool
@@ -1300,7 +1300,7 @@ def _ablation_test():
     taught = {int(f) for f in _curriculum().taught}
     rsi.TAUGHT = True
     assert ref['climb_found'][sc[some]].all() and len(some) < len(ok), "--ablate taught kept a recorded climb"
-    assert 5 not in taught and 7 not in taught and 3 in taught, taught
+    assert fam(5) not in taught and fam(7) not in taught and fam(3) in taught, taught
     saved = [dict(W.FAMILIES), dict(W.NEEDS), dict(W.BENCHMARK), list(W.ORDER)]
     W.keep([5])
     assert list(W.FAMILIES) == [5] and W.NEEDS == {5: ()} and W.ORDER == [5], "no family-5 specialist"

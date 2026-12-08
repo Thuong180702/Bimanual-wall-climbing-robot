@@ -18,7 +18,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--name', required=True)
     ap.add_argument('--episodes', type=int, default=10)
-    ap.add_argument('--lessons', default='1,2,3,4,5,6,7,8,9')
+    from .lessons import SCOPE
+    ap.add_argument('--lessons', default=','.join(map(str, SCOPE)))   # the robot's scored lessons
     ap.add_argument('--jobs', type=int, default=os.cpu_count())
     a = ap.parse_args()
     run = os.path.join('out', a.name)

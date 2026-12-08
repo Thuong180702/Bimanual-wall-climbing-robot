@@ -46,6 +46,7 @@ from . import FIXTURES
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 from . import ROBOT
+from .lessons import fam
 OUT = os.path.join(os.path.dirname(HERE), 'out', 'plan' if ROBOT == 'v2' else f'plan_{ROBOT}')   # a robot's own chains
 PRE, SUB = 0.045, 20          # m the throat goes over a rung before seating; substeps a control step
 HILL_TOL = 0.01
@@ -125,36 +126,39 @@ def mirrored(phases):
     return [('R' if p[0] == 'L' else 'L', p[1], -p[3], -p[2]) + tuple(p[4:]) for p in phases]
 
 
-# name -> (family, height, side, rows, phases): the wall is rl.rsi.ref_wall(family, height, side, rows)
+# name -> (family, height, side, rows, phases): the wall is rl.rsi.ref_wall(family, height, side, rows).
+# The names keep the paper's (v2's) family numbers -- f3r20 climbs up on every robot -- the family
+# itself is this robot's (rl.lessons.fam)
 PLANS = {}
 for h in (0.20, 0.25, 0.30):
-    PLANS[f'f3r{round(h * 100)}'] = (3, h, 1, 1, _step('rung_g1'))
+    PLANS[f'f3r{round(h * 100)}'] = (fam(3), h, 1, 1, _step('rung_g1'))
 for h in (0.20, 0.30, 0.40):                     # down: the hook comes over the lower row from above
-    PLANS[f'f4r{round(h * 100)}'] = (4, h, 1, 1, _step('rung_g1'))
-PLANS['f4x2r40'] = (4, 0.40, 1, 2, _step('rung_g1') + _step('rung_g2'))
+    PLANS[f'f4r{round(h * 100)}'] = (fam(4), h, 1, 1, _step('rung_g1'))
+PLANS['f4x2r40'] = (fam(4), 0.40, 1, 2, _step('rung_g1') + _step('rung_g2'))
 # the climbs v2 had from its policies (taught, rl.rsi): searched on a robot with none of its own yet
 for h in (0.20, 0.25, 0.35, 0.40):                # two rows up, one after the other
-    PLANS[f'f3x2r{round(h * 100)}'] = (3, h, 1, 2, _step('rung_g1') + _step('rung_g2'))
-PLANS['f5d30'] = (5, 0.30, 1, 1, _f9(0.10))       # a step 0.10 m on and 0.30 m down: _f9's moves
-PLANS['f5md30'] = (5, 0.30, -1, 1, mirrored(_f9(0.10)))
+    PLANS[f'f3x2r{round(h * 100)}'] = (fam(3), h, 1, 2, _step('rung_g1') + _step('rung_g2'))
+PLANS['f5d30'] = (fam(5), 0.30, 1, 1, _f9(0.10))       # a step 0.10 m on and 0.30 m down: _f9's moves
+PLANS['f5md30'] = (fam(5), 0.30, -1, 1, mirrored(_f9(0.10)))
 for h in (0.30, 0.40):
-    PLANS[f'f6r{round(h * 100)}'] = (6, h, 1, 1, _f6())
-    PLANS[f'f6mr{round(h * 100)}'] = (6, h, -1, 1, mirrored(_f6()))
+    PLANS[f'f6r{round(h * 100)}'] = (fam(6), h, 1, 1, _f6())
+    PLANS[f'f6mr{round(h * 100)}'] = (fam(6), h, -1, 1, mirrored(_f6()))
 for b in (0.35, 0.50, 0.55, 0.60, 0.70):
-    PLANS[f'f8b{round(b * 100)}'] = (8, b, 1, 1, _step('rung_g1', L=(0.08, 0.25), over=(6.0, 6), last=(6.0, 6)))
+    PLANS[f'f8b{round(b * 100)}'] = (fam(8), b, 1, 1, _step('rung_g1', L=(0.08, 0.25), over=(6.0, 6), last=(6.0, 6)))
     # the same keyframes in two thirds of the time (--init f8b..): at gamma 0.995 the 17.4 s climb from
     # the hang was worth +0.44 discounted, less than reaching the back rung with L and hanging there
     # to the timeout (+0.6..1.7), so gpu14 never took 0.55 from the hang in 900M steps
-    PLANS[f'f8fb{round(b * 100)}'] = (8, b, 1, 1, _step('rung_g1', L=(0.08, 0.25), over=(3.5, 6), last=(4.0, 6),
+    PLANS[f'f8fb{round(b * 100)}'] = (fam(8), b, 1, 1, _step('rung_g1', L=(0.08, 0.25), over=(3.5, 6), last=(4.0, 6),
                                                         seat=1.5))
 for g in (0.55, 0.60):
-    PLANS[f'f9g{round(g * 100)}'] = (9, g, 1, 1, _f9(g))
-    PLANS[f'f9mg{round(g * 100)}'] = (9, g, -1, 1, mirrored(_f9(g)))
+    PLANS[f'f9g{round(g * 100)}'] = (fam(9), g, 1, 1, _f9(g))
+    PLANS[f'f9mg{round(g * 100)}'] = (fam(9), g, -1, 1, mirrored(_f9(g)))
 for g in (0.70, 0.80, 0.90):
-    PLANS[f'f9sg{round(g * 100)}'] = (9, g, 1, 1, _f9s(g))
-    PLANS[f'f9msg{round(g * 100)}'] = (9, g, -1, 1, mirrored(_f9s(g)))
-PLANS['f9tg90'] = (9, 0.90, 1, 1, _f9t(0.90))            # --start: f9sg90's first four phases
-PLANS['f9mtg90'] = (9, 0.90, -1, 1, mirrored(_f9t(0.90)))
+    PLANS[f'f9sg{round(g * 100)}'] = (fam(9), g, 1, 1, _f9s(g))
+    PLANS[f'f9msg{round(g * 100)}'] = (fam(9), g, -1, 1, mirrored(_f9s(g)))
+PLANS['f9tg90'] = (fam(9), 0.90, 1, 1, _f9t(0.90))            # --start: f9sg90's first four phases
+PLANS['f9mtg90'] = (fam(9), 0.90, -1, 1, mirrored(_f9t(0.90)))
+PLANS = {k: v for k, v in PLANS.items() if v[0] is not None}   # a robot's own lessons only
 
 # rl/fixtures/<file>.npz <- how it was made (searches on the robot as of 2026-10; their chains in
 # out/climb_demo/ on the machine that ran them)

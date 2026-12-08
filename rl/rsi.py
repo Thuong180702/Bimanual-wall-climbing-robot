@@ -41,6 +41,7 @@ Every climb is checked as the fixture is built:
 import hashlib, json, os
 import numpy as np
 from . import FIXTURES
+from .lessons import SCOPE, fam   # the climbs' families in the paper's numbering, through fam
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FILE = os.path.join(FIXTURES, 'rsi.npz')
@@ -56,28 +57,30 @@ HISTORY = os.path.join(FIXTURES, 'rsi_history.json')
 DROPPED = {(9, 0.55, 1), (9, 0.70, -1), (9, 0.80, 1), (9, 0.80, -1), (9, 0.90, 1), (9, 0.90, -1),
            (8, 0.60, 1)}
 REFS = [
-    (3, 0.20, 0, 1, 'climb_f3_s20'), (3, 0.25, 0, 1, 'climb_f3_s25'), (3, 0.30, 0, 1, 'climb_f3_s30'),
-    (3, 0.20, 0, 2, 'climb_f3x2_s20'), (3, 0.25, 0, 2, 'climb_f3x2_s25'),    # taught, the rows
-    (3, 0.35, 0, 2, 'climb_f3x2_s35'), (3, 0.40, 0, 2, 'climb_f3x2_s40'),    # below hidden first
-    (4, 0.20, 0, 1, 'climb_f4_r20'), (4, 0.30, 0, 1, 'climb_f4_r30'), (4, 0.40, 0, 1, 'climb_f4_r40'),
-    (4, 0.40, 0, 2, 'climb_f4x2_r40'),
-    (5, 0.30, 1, 1, 'climb_f5_d30'), (5, 0.30, -1, 1, 'climb_f5m_d30'),      # taught
-    (6, 0.30, 1, 1, 'climb_f6_r30'), (6, 0.30, -1, 1, 'climb_f6m_r30'),
-    (6, 0.40, 1, 1, 'climb_f6_r40'), (6, 0.40, -1, 1, 'climb_f6m_r40'),
-    (7, 0.60, 1, 1, 'climb_f7_s60'), (7, 0.60, -1, 1, 'climb_f7m_s60'),      # taught
-    *[(8, b, 1, 1, f'climb_f8_b{round(b * 100)}') for b in (0.35, 0.50, 0.55, 0.60, 0.70)
+    (fam(3), 0.20, 0, 1, 'climb_f3_s20'), (fam(3), 0.25, 0, 1, 'climb_f3_s25'), (fam(3), 0.30, 0, 1, 'climb_f3_s30'),
+    (fam(3), 0.20, 0, 2, 'climb_f3x2_s20'), (fam(3), 0.25, 0, 2, 'climb_f3x2_s25'),    # taught, the rows
+    (fam(3), 0.35, 0, 2, 'climb_f3x2_s35'), (fam(3), 0.40, 0, 2, 'climb_f3x2_s40'),    # below hidden first
+    (fam(4), 0.20, 0, 1, 'climb_f4_r20'), (fam(4), 0.30, 0, 1, 'climb_f4_r30'), (fam(4), 0.40, 0, 1, 'climb_f4_r40'),
+    (fam(4), 0.40, 0, 2, 'climb_f4x2_r40'),
+    (fam(5), 0.30, 1, 1, 'climb_f5_d30'), (fam(5), 0.30, -1, 1, 'climb_f5m_d30'),      # taught
+    (fam(6), 0.30, 1, 1, 'climb_f6_r30'), (fam(6), 0.30, -1, 1, 'climb_f6m_r30'),
+    (fam(6), 0.40, 1, 1, 'climb_f6_r40'), (fam(6), 0.40, -1, 1, 'climb_f6m_r40'),
+    (fam(7), 0.60, 1, 1, 'climb_f7_s60'), (fam(7), 0.60, -1, 1, 'climb_f7m_s60'),      # taught
+    *[(fam(8), b, 1, 1, f'climb_f8_b{round(b * 100)}') for b in (0.35, 0.50, 0.55, 0.60, 0.70)
       if (8, b, 1) not in DROPPED],
-    *[(9, g, s, 1, f'climb_f9{"m" if s < 0 else ""}_g{round(g * 100)}')
+    *[(fam(9), g, s, 1, f'climb_f9{"m" if s < 0 else ""}_g{round(g * 100)}')
       for g in (0.55, 0.60, 0.70, 0.80, 0.90) for s in (1, -1)
       if (9, g, s) not in DROPPED],
 ]
-TOP = {3: 'spacing', 4: 'spacing', 5: 'drop', 6: 'rise', 7: 'side', 8: 'behind', 9: 'gap'}
+REFS = [r for r in REFS if r[0] is not None]   # a robot's own lessons only
+TOP = {fam(3): 'spacing', fam(4): 'spacing', fam(5): 'drop', fam(6): 'rise', fam(7): 'side', fam(8): 'behind', fam(9): 'gap'}
+TOP.pop(None, None)
 
 SHARE = (0.75, 0.25)  # of a family's walls begun at a start: until its gate is first passed --
                       # from the hang it teaches nothing until the frontier reaches it -- and
                       # after, when three in four go back to the hang: given harder climbs and
                       # fewer hangs, families forgot the walls they had passed
-SLOW = (6, 8, 9)      # families whose hang runs to the 60 s timeout until they are learnt...
+SLOW = tuple(f for f in (fam(6), fam(8), fam(9)) if f)   # families whose hang runs to the 60 s timeout until they are learnt...
 SHARE_SLOW = 0.95     # ...begin this share at a start until then. At 0.75 a quarter of their walls
                       # idle out 60 s from the hang: 63 % of gpu10's family-6 steps, and over half of
                       # gpu12's family-8 steps (75 hangs a 1M steps, ~1500 steps each), where the
@@ -105,7 +108,7 @@ FAIL = 0.3            # ...and before those, the starts under this hold it: gpu1
 EVERY = 5             # control steps a start spans along a climb
 MARGIN = 5            # control steps (0.2 s) before the climb's success: its last start
 BOOK = 100            # an episode from a start reports family + BOOK
-STALL = (9,)          # families whose episodes from a start end 'stalled' (truncated, as a
+STALL = tuple(f for f in (fam(9),) if f)   # families whose episodes from a start end 'stalled' (truncated, as a
 STALL_S = 20.0        # timeout) once the live potential has made no new low by STALL_D in
 STALL_D = 0.05        # STALL_S s: gpu13's missed lesson-9 throws hung one-handed to the 60 s
                       # timeout, 6.6k of 20.6k episodes from its starts at 475-531M, ~72 % of
@@ -115,7 +118,7 @@ SEEN = 0.08           # m: the farther hook's estimate off where it is, at most,
                       # begins at a row, on every one of SEEN_DRAWS sensor-noise draws (`_seen`):
 SEEN_DRAWS = 16       # the error's tail is long: on one draw, or the worst of 4, rows of f8 0.70
                       # read 116-125 mm on the next
-DART = (8,)           # families whose found climbs are also run with the policy's noise (`tracked`):
+DART = tuple(f for f in (fam(8),) if f)   # families whose found climbs are also run with the policy's noise (`tracked`):
 DART_SIGMA = 0.2      # each control step's action given this noise, the climb's setpoints still
 DART_DRAWS = 8        # tracked; the runs that succeed are cloned too, each state labelled with the
                       # tracking step (DART, Laskey et al. 2017). Cloned only on the climb's own
@@ -132,30 +135,30 @@ def ref_wall(f, h, side=1, rows=1):
     below the hang on families 3, 4 and 8 -- mirrored for side -1"""
     from .walls import _front, _row, mirror, FACE, HY, OUT, R, SEAT, TIMEOUT, X, Y0, Y1, Z0
     walls, hang = [_front()], 1
-    if f in (3, 4):
-        up = 1 if f == 3 else -1
+    if f in (fam(3), fam(4)):
+        up = 1 if f == fam(3) else -1
         rr = [_row(Y0, Y1, Z0 + up * k * h, x=X - up * k * OUT) for k in range(rows + 1)]
         x, z = X - up * rows * OUT, Z0 + up * rows * h
         goals, goal_rungs = [[x, HY, z], [x, -HY, z]], [rows]
-        if f == 4:
-            walls, hang = [_front(x + FACE)], 4
-    elif f in (5, 9):                     # one step `h` down, 0.10 m on (5); a gap `h` (9)
+        if f == fam(4):
+            walls, hang = [_front(x + FACE)], fam(4)
+    elif f in (fam(5), fam(9)):                     # one step `h` down, 0.10 m on (5); a gap `h` (9)
         e = HY + 0.21
-        y0, z = (e + 0.10, Z0 - h) if f == 5 else (e + h, Z0)
+        y0, z = (e + 0.10, Z0 - h) if f == fam(5) else (e + h, Z0)
         yR = y0 + SEAT + 0.03
         yL = yR + 0.31 + 2 * (HY - 0.157)   # the hooks' own spacing (v2 + 0.0)
-        rr = [_row(-0.90 if f == 5 else -0.52, e, Z0), _row(y0, yL + SEAT + 0.08, z)]
+        rr = [_row(-0.90 if f == fam(5) else -0.52, e, Z0), _row(y0, yL + SEAT + 0.08, z)]
         goals, goal_rungs = [[X, yL, z], [X, yR, z]], [1]
-    elif f == 6:
+    elif f == fam(6):
         z = Z0 + h
         rr = [_row(-0.90, 0.37, Z0), _row(0.47, 0.87, z), _row(1.12, 1.47, z)]
         goals, goal_rungs = [[X, 1.295, z], [X, 0.67, z]], [1, 2]
-    elif f == 7:
+    elif f == fam(7):
         ys = -h + 0.06
         rr = [_row(-(h - 0.10), 1.2, Z0), (0.125, np.array([0.125, ys, Z0]), np.array([1.0, 0.0, 0.0]), 0.305)]
-        walls.append(('wall_side', np.array([0.125, -h, 1.0]), np.array([0.0, 1.0, 0.0])))
+        walls.append(('wall_side', np.array([0.125, -h - (FACE - 0.06), 1.0]), np.array([0.0, 1.0, 0.0])))
         goals, goal_rungs = [[0.35, ys, Z0], [0.04, ys, Z0]], [1]
-    elif f == 8:
+    elif f == fam(8):
         xb = X - h
         rr = [_row(Y0, Y1, Z0), _row(Y0, Y1, Z0, x=xb)]
         walls.append(('wall_back', np.array([xb - FACE, 0.30, 1.0]), np.array([1.0, 0.0, 0.0])))
@@ -251,7 +254,7 @@ def start_wall(ref, c, rng):
     rows and height (they are full length: any goals and mirroring fit), the others their own"""
     from . import walls as W
     f, h, r = int(ref['climb_family'][c]), float(ref['climb_height'][c]), int(ref['climb_rows'][c])
-    lay = (W.sample(f, {'rows': r, 'spacing': h}, rng, {'rows': r, 'spacing': h}) if f in (3, 4)
+    lay = (W.sample(f, {'rows': r, 'spacing': h}, rng, {'rows': r, 'spacing': h}) if f in (fam(3), fam(4))
            else climb_wall(ref, c))
     return dict(lay, family=f + BOOK, probe=None, probe_val=0.0, timeout=timeout(ref, f))
 
@@ -507,7 +510,7 @@ def build():
         found = 'ctrl0' in z.files
         if found:
             states, won, hill = replay(ref_wall(f, h, side or 1, nrows), path)
-            limit = HILL_SWING if f == 9 and h > STATIC9 else HILL_MAX
+            limit = HILL_SWING if f == fam(9) and h > STATIC9 else HILL_MAX
             assert hill <= limit, (f"{name} climbs {hill:.2f} m of live potential before it pays "
                                    f"(limit {limit}): a policy is paid to go back from its starts")
             how = f"found, live potential's hill {hill * 1000:.0f} mm"
@@ -594,7 +597,7 @@ def check(z):
     books[int(ok[len(ok) // 2])] = [True] * START_WINDOW           # with the cliff passed, it does
     assert frontier(books, z, ok) == {0: int(ok[-3])}
     from .walls import first_levels                               # what a checkpoint records there
-    rec = window(books, z, {3: first_levels()[3]})[label(z, 0)]
+    rec = window(books, z, {fam(3): first_levels()[fam(3)]})[label(z, 0)]
     t = round((int(ok[-3]) - int(ok[0])) * EVERY * 0.04, 2)
     assert [t, sum(books[int(ok[-3])]), START_WINDOW] in rec and all(n <= START_WINDOW for *_, n in rec), rec
     # cloned: past the window, the starts not passed (0.6) still are; the passed ones never
@@ -602,12 +605,12 @@ def check(z):
     books = {int(j): [True] * START_WINDOW for j in ok}
     books[int(ok[k])] = [False] * START_WINDOW
     books[int(ok[-1])] = [True] * 12 + [False] * 8
-    cl = set(z['start'][cloned(books, z, {3: first_levels()[3]})].tolist())
+    cl = set(z['start'][cloned(books, z, {fam(3): first_levels()[fam(3)]})].tolist())
     assert int(ok[-1]) in cl and int(ok[k]) in cl and int(ok[0]) not in cl and int(ok[-2]) not in cl, cl
     print("rsi: OK")
 
 
-def ledger(families=range(1, 8)):
+def ledger(families=SCOPE):
     """the searched climbs of `families` replayed, each reward term summed on its own: a correct
     motion must earn a positive return; printed: the share of it the largest charge takes"""
     share = []

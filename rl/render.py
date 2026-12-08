@@ -8,7 +8,7 @@ trick `Video` uses for mp4.
 """
 import argparse, os, subprocess
 import numpy as np, mujoco
-from .lessons import LESSONS, xml_path, lesson_key, lesson_tag
+from .lessons import LESSONS, fam, xml_path, lesson_key, lesson_tag
 
 OUT = 'out/scenes'
 
@@ -255,8 +255,8 @@ def main():
     # with extra rungs: the side wall projects to a diagonal and the back wall lands
     # right behind the front one. Swing round and look down so the corner and the
     # 0.75 m corridor are visible as depth.
-    view = {7: dict(azimuth=232.0, elevation=-26.0),
-            8: dict(azimuth=250.0, elevation=-30.0)}
+    view = {fam(7): dict(azimuth=232.0, elevation=-26.0),
+            fam(8): dict(azimuth=250.0, elevation=-30.0)}
     imgs = [shot(k, w=a.width, h=int(a.width * 0.68), **view.get(k, {}))
             for k in sorted(LESSONS)]
     print(png(f'{OUT}/all_lessons.png', sheet(imgs)))

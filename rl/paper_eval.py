@@ -24,10 +24,10 @@ import argparse, os, re, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 
 OUT = 'out'
-FAM = range(1, 8)
+from rl.lessons import L, SCOPE as FAM, fam   # the families scored: the robot's own
 # one step past each family's last level, its hardest parameter (rl.walls.FAMILIES)
-BEYOND = {1: 'shift=1.50', 2: 'width=0.32', 3: 'spacing=0.50', 4: 'spacing=0.50', 5: 'drop=0.50',
-          6: 'rise=0.55', 7: 'side=1.15'}
+BEYOND = {1: 'shift=1.50', 2: 'width=0.32', fam(3): 'spacing=0.50', fam(4): 'spacing=0.50', fam(5): 'drop=0.50',
+          fam(6): 'rise=0.55', fam(7): 'side=1.15', L.get('monkey_bars'): 'spacing=0.45'}
 # robustness: inside the training randomization (climb_task.DR_*) and past it (dagger)
 CONDS = ['noise=2', 'noise=3', 'mass=1.1', 'mass=1.2', 'friction=0.7', 'friction=1.3', 'friction=0.5',
          'torque=0.8', 'torque=0.7', 'lag=20', 'lag=40', 'kp=0.7', 'kp=1.3']

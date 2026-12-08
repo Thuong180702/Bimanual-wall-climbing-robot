@@ -42,6 +42,10 @@ import os, pickle, subprocess, sys, time
 import numpy as np
 from . import FIXTURES
 from .estimator import NU
+from .lessons import L, fam
+# the lessons each check runs (the paper's 1, 2, 4, 7 and 1, 2, 7, 8 on v2), and monkey bars where the robot has them
+_TASK = tuple(k for k in (1, 2, fam(4), fam(7), L.get('monkey_bars')) if k)
+_PHYS = tuple(k for k in (1, 2, fam(7), fam(8), L.get('monkey_bars')) if k)
 
 # The policy the checks replay (--run to change): win17's best, 38.06M steps on the
 # full robot, lessons 1 and 2 and the steps below them. Frozen in the repo, so every
@@ -113,7 +117,7 @@ def _policy(run=None, best=True):
 
 
 # --- task ---------------------------------------------------------------------------
-def check_task(lessons=(1, 2, 4, 7), steps=260):
+def check_task(lessons=_TASK, steps=260):
     import jax
     jax.config.update('jax_enable_x64', True)
     import jax.numpy as jp
@@ -258,11 +262,15 @@ def check_stall():
     if z is None:
         print("physics: this robot has no reference climbs yet (rl.rsi): the stall check waits for them")
         return
+    if not rsi.STALL:
+        print("physics: no family of this robot's stalls (rl.rsi.STALL): no stall check")
+        return
     c = {rsi.label(z, i): i for i in range(len(z['climb_family']))}
     rows = lambda lab: np.nonzero(z['climb'] == c[lab])[0]
-    r9, r6 = rows('f9 0.6'), rows('f6 0.3')
+    f9, f6 = f'f{fam(9)} 0.6', f'f{fam(6)} 0.3'
+    r9, r6 = rows(f9), rows(f6)
     go = int(r9[int(round(10.0 / ct.CONTROL_DT))])
-    starts = [('f9 0.6', int(r9[0])), ('f6 0.3', int(r6[0])), ('f9 0.6', go)]
+    starts = [(f9, int(r9[0])), (f6, int(r6[0])), (f9, go)]
     b = Batch(3, bank=3)
     b.set_bank([dict(rsi.start_wall(z, c[lab], rng), d0_row=L + r) for lab, r in starts])
     b.state, _ = b._reset(b.task.tables, jp.asarray(L + np.arange(3)), jax.random.split(jax.random.PRNGKey(0), 3))
@@ -285,7 +293,7 @@ def check_stall():
           f"lesson-6 one runs on, the climb from 10 s succeeds at {end[2][1]:.1f} s uncut")
 
 
-def check_physics(lessons=(1, 2, 7, 8)):
+def check_physics(lessons=_PHYS):
     import jax, jax.numpy as jp
     from mujoco import mjx
     from . import climb_task as ct
@@ -457,7 +465,8 @@ def check_physics(lessons=(1, 2, 7, 8)):
     print(f"physics: a batch fitted to families 1..3 collides {runs[1][0][0]} rung slots"
           f"{' and the extra wall' if runs[1][0][1] else ', not the extra wall'}, and over 20 steps "
           f"differs from one colliding every pair by {gap:.1e} (relative)")
-    assert runs[0][0] == (N_RUNG, True) and runs[1][0] == (3, False) and gap <= 1e-5, \
+    most = max(len(l['rungs']) for l in lays)      # 3 on v2; 4 with monkey bars (3 bars ahead)
+    assert runs[0][0] == (N_RUNG, True) and runs[1][0] == (most, False) and gap <= 1e-5, \
         "a batch colliding only the pairs in play is not the batch colliding every pair"
     print("physics: OK")
 
@@ -651,13 +660,16 @@ def check_model(lessons=(1, 2), episodes=3, below=None):
     # a row under the hang: lesson 1 with one more full row dz lower, both robots
     wander = lambda o, a, rng: np.clip(0.8 * a + 0.6 * rng.normal(0, 1, NU), -1, 1)
     os.makedirs(OUT, exist_ok=True)
+    # the real robot hangs free (rl.lessons.FACE), its arms 5-8 cm into a row straight under the
+    # hooks: its row stands 0.08 m toward the wall, 4-15 mm clear at the hang as v2's 2-28 mm
+    bx = 0.44 + (0.08 if _robot == 'real' else 0.0)
     for dz in below:
         spec = dict(LESSONS[1], title=f'lesson 1 with a row {dz} m under the hang',
-                    rungs=LESSONS[1]['rungs'] + [_ry('below', -0.90, 1.50, 1.0 - dz)])
+                    rungs=LESSONS[1]['rungs'] + [_ry('below', -0.90, 1.50, 1.0 - dz, x=bx)])
         fp = os.path.join(OUT, f'check_below{dz:.2f}.xml')
         open(fp, 'w').write(scene_xml(spec, f'check_below{dz:.2f}'))
         lay = lesson_layout(1)
-        lay['rungs'] = lay['rungs'] + [('rung_below', np.array([0.44, 0.3, 1.0 - dz]),
+        lay['rungs'] = lay['rungs'] + [('rung_below', np.array([bx, 0.3, 1.0 - dz]),
                                         np.array([0.0, 1.0, 0.0]), 1.2, 0.015)]
         lay['lesson'] = 1
         sp = os.path.join(OUT, f'check_below{dz:.2f}_mjx.xml')
@@ -835,7 +847,7 @@ def check_warp(envs=None, out=None, speed=False):
 WARP_GAIN = 1.1          # how much faster Warp must be to be worth a second physics
 
 
-def _warp_right(lessons=(1, 2, 7, 8), episodes=24):
+def _warp_right(lessons=_PHYS, episodes=24):
     """check_physics' hang, side pull and one-step-from-C's-state on Warp, the same
     thresholds; then a policy's episodes on the walls training runs, on Warp and on
     JAX, check_policy's margin"""
@@ -954,7 +966,7 @@ def _warp_right(lessons=(1, 2, 7, 8), episodes=24):
     ref = rsi.load()
     lays = W.draw(W.Checker(), {1: 1.0, 2: 1.0, 3: 1.0}, levels, np.random.default_rng(0), episodes)
     if ref is not None:
-        lays = rsi.mix(lays, np.random.default_rng(1), {3: levels[3]}, {3: 1.0}, {}, ref)
+        lays = rsi.mix(lays, np.random.default_rng(1), {fam(3): levels[fam(3)]}, {fam(3): 1.0}, {}, ref)
     runs = {}
     for impl in ('jax', 'warp'):
         bb = bw if impl == 'warp' else Batch(episodes, task=MjxClimb(episodes))

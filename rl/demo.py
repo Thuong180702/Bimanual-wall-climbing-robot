@@ -20,12 +20,12 @@ import numpy as np, mujoco
 from . import FIXTURES
 
 from .climb_task import CONTROL_DT
-from .lessons import LESSONS, lesson_tag
+from .lessons import LESSONS, fam, lesson_tag
 
 W, H, FPS = 960, 720, 25           # each half of the split screen
 VOXEL = 0.03                  # m: the map keeps one point a voxel
 FRESH = 2                     # control steps a return is drawn bright for
-VIEW = {7: (232.0, -24.0, 4.2), 8: (250.0, -26.0, 4.2)}   # lessons whose side or back wall needs an angle
+VIEW = {fam(7): (232.0, -24.0, 4.2), fam(8): (250.0, -26.0, 4.2)}   # lessons whose side or back wall needs an angle
 WALLS = 5                     # the geom group the walls are moved to: cast into, never drawn
 
 

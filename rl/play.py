@@ -32,7 +32,7 @@ import numpy as np, mujoco, mujoco.viewer
 
 from . import demo, walls
 from .climb_task import ClimbTask, CONTROL_DT, FRAME_SKIP, route_table, _rung_graph, _rung_points
-from .lessons import scene_xml, _rx, _ry
+from .lessons import fam, scene_xml, _rx, _ry
 from .mjx_scene import OUT
 from .walls import FACE, HY, SEAT, X, Z0
 
@@ -66,17 +66,17 @@ def world(levels, rng):
         return rng.uniform(0.04, levels[2]['width'])
 
     row(walls.Y0, walls.Y1, Z0, what='start row (lesson 1 along it)')
-    lay3 = walls.sample(3, levels[3], rng)
+    lay3 = walls.sample(fam(3), levels[fam(3)], rng)
     for k, (_, c, _, _, _) in enumerate(lay3['rungs'][1:], 1):
         row(walls.Y0, walls.Y1, c[2], x=c[0], what=f'row {k} above, {c[2] - Z0:.2f} m up (lesson 3; down: 4)')
     # the right (-y): a row with family 8's rung behind it, then family 7's corner
     a1 = walls.Y0 - gap()
     row(a1 - 2.0, a1, Z0, what='row on the right (-y), past a gap (lesson 2)')
     back = (a1 - 1.9, a1 - 0.1)        # behind all of it: lesson 8's goals are straight behind
-    if 8 in levels:                    # a run of families 1-7 (the paper's) has no wall behind
-        xb = walls.sample(8, levels[8], rng)['rungs'][1][1][0]
+    if fam(8) in levels:               # a run of families 1-7 (the paper's) has no wall behind
+        xb = walls.sample(fam(8), levels[fam(8)], rng)['rungs'][1][1][0]
         row(*back, Z0, x=xb, what=f'behind that row, {X - xb:.2f} m (lesson 8)')
-    s = abs(walls.sample(7, levels[7], rng)['walls'][1][1][1])
+    s = abs(walls.sample(fam(7), levels[fam(7)], rng)['walls'][1][1][1])
     yc = a1 - 2.0 - gap() - 0.9      # where the robot hangs to turn the corner
     row(yc - (s - 0.10), yc + 0.9, Z0, what='corner row, past a gap')
     side = ('x', *SIDE_X, Z0, yc - s + 0.06)
@@ -84,7 +84,7 @@ def world(levels, rng):
     about.append(f'round the corner, side wall {s:.2f} m along (lesson 7)')
     # the left (+y): each family from where the last ended
     y_end, z = walls.Y1, Z0
-    for f in rng.permutation([f for f in (2, 5, 6, 9) if f in levels]):
+    for f in rng.permutation([f for f in (2, fam(5), fam(6), fam(9)) if f in levels]):
         lay = _plus_y(walls.sample(int(f), levels[int(f)], rng))
         (_, c0, _, h0, _), *rest = lay['rungs']
         dy, dz = y_end - (c0[1] + h0), z - Z0
@@ -99,7 +99,7 @@ def world(levels, rng):
     lo, hi = min(ys) - 1.0, max(ys) + 1.0
     w = [_box('wall_front', (X + FACE + 0.05, (lo + hi) / 2, 0.5), (0.05, (hi - lo) / 2, 3.5)),
          _box('wall_side', (0.125, side[4] - 0.06 - 0.05, 0.5), (0.425, 0.05, 3.0))]
-    if 8 in levels:
+    if fam(8) in levels:
         w.append(_box('wall_back', (xb - FACE - 0.05, sum(back) / 2, Z0 - 0.5),
                       (0.05, (back[1] - back[0]) / 2 + 0.2, 2.0)))
     xml = [_rx(str(i), r[1], r[2], r[3], y=r[4]) if r[0] == 'x' else _ry(str(i), r[0], r[1], r[2], x=r[3])

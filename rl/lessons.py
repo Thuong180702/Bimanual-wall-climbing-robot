@@ -30,13 +30,23 @@ from . import MODEL, ROBOT, SCENE
 
 OUT = os.path.join(MODEL, 'lessons')
 
+# How far a wall stands behind the rungs nearest it. v2's rungs are 6 cm proud of their wall,
+# the paper's. The real robot's stand 2.50 m proud (on a frame): its farthest part, a foot, is
+# 1.84 m from the start rung at the free hang, so no part reaches a wall and nothing of it is
+# collided with one (rl.mjx_scene: no wall pairs). It hangs free on every lesson (below). The
+# walls stay where they are only for what they mean to SLAM (climb_task.along_seen) and the
+# legs' wall test (rl.legs), which a wall out of reach never trips.
+FACE = {'v2': 0.06, 'real': 2.50}[ROBOT]
+SIDE_X = {'v2': (0.125, 0.425), 'real': (0.0, 4.0)}[ROBOT]   # the side wall's centre, half length in x
+
 # scene.xml's walls, 8 m long and 6 m deep: every layout here fits, mirrored too --
 # lesson 5's staircase ends 2.45 m along and 1.15 m down
-WALL_FRONT = '    <geom name="wall_front" type="box" material="wall" pos="0.550 0.00 0.50" size="0.05 4.00 3.00"/>'
+WALL_FRONT = f'    <geom name="wall_front" type="box" material="wall" pos="{0.44 + FACE + 0.05:.3f} 0.00 0.50" size="0.05 4.00 3.00"/>'
 # ...and 0.40 m further back, behind lesson 4's lowest row (its face at 0.90)
-WALL_FRONT_FAR = '    <geom name="wall_front" type="box" material="wall" pos="0.950 0.00 0.50" size="0.05 4.00 3.00"/>'
-WALL_BACK = '    <geom name="wall_back"  type="box" material="wall" pos="-0.300 0.00 0.50" size="0.05 4.00 3.00"/>'
-WALL_SIDE = '    <geom name="wall_side"  type="box" material="wall" pos="0.125 -1.050 0.50" size="0.425 0.05 3.00"/>'
+WALL_FRONT_FAR = f'    <geom name="wall_front" type="box" material="wall" pos="{0.84 + FACE + 0.05:.3f} 0.00 0.50" size="0.05 4.00 3.00"/>'
+WALL_BACK = f'    <geom name="wall_back"  type="box" material="wall" pos="{-0.19 - FACE - 0.05:.3f} 0.00 0.50" size="0.05 4.00 3.00"/>'
+WALL_SIDE = (f'    <geom name="wall_side"  type="box" material="wall" pos="{SIDE_X[0]:.3f} {-0.94 - FACE - 0.05:.3f} 0.50" '
+             f'size="{SIDE_X[1]:.3f} 0.05 3.00"/>')
 
 # The keyframe leans on the front wall: its centre of mass is 65 mm behind the start
 # rung. With no wall there it swings +-0.13 m. Pitched about the rung by -6.4 deg the
@@ -236,6 +246,37 @@ LESSONS = {
             goals=[[0.44, 1.63, 1.00], [0.44, 1.32, 1.00]]),
 }
 
+
+# the paper's numbering (v2's nine). Tables written in it (rl.walls, rl.rsi, rl.plan: the
+# climbs' names, f3r20, climb_f3_s20, keep it too) reach this robot's lessons through `fam`
+V2 = tuple(s['name'] for _, s in sorted(LESSONS.items()))
+
+if ROBOT == 'real':
+    # Monkey bars (2026-12-08): parallel bars at one height, crossed forward, the way the robot
+    # faces -- each hand onto the next bar ahead. Lesson 3, the rest one on; v2 keeps its nine.
+    # Each bar is 303 mm and more clear of the robot at the hang
+    MONKEY = dict(name='monkey_bars', timeout=60.0,
+                  title='monkey bars: three bars ahead, 0.35 m apart, crossed forward',
+                  walls=[WALL_FRONT],
+                  rungs=[_ry('start', -0.60, 0.60, 1.00)]
+                        + [_ry(f'bar{i}', -0.60, 0.60, 1.00, x=0.44 + 0.35 * i) for i in (1, 2, 3)],
+                  goal_rungs=['rung_bar3'],
+                  goals=[[1.49, 0.157, 1.00], [1.49, -0.157, 1.00]])
+    # v2's lessons 8-9 (the wall behind, the swing gap) are dropped: not in its code at all
+    LESSONS = {k + (k >= 3): s for k, s in LESSONS.items() if s['name'] not in ('wall_behind', 'swing_gap')}
+    LESSONS[3] = MONKEY
+    LESSONS = dict(sorted(LESSONS.items()))
+    for _s in LESSONS.values():   # its rungs stand clear of every wall (FACE): nothing to lean on,
+        _s['pitch'] = FREE_PITCH  # so every lesson starts from the free hang
+
+L = {s['name']: k for k, s in LESSONS.items()}      # lesson name -> its number, this robot's
+# the lessons runs train and are scored on (plan: lessons 8-9 of v2 stay in the code, not as targets)
+SCOPE = [k for k, s in LESSONS.items() if s['name'] not in ('wall_behind', 'swing_gap')]
+
+
+def fam(n):
+    """lesson (family) n in the paper's numbering -> this robot's; None where it has no such lesson"""
+    return L.get(V2[n - 1])
 
 def mirrored(spec):
     """the lesson reflected y -> -y: every wall and rung, and each hand given the

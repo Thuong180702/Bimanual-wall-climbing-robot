@@ -30,6 +30,7 @@ incentive test).
 import numpy as np, mujoco
 from . import ROBOT
 from .climb_task import SEAT_IN
+from .lessons import FACE, L, fam   # FACE: m from the nearest rung's axis to its wall's face (v2 0.06, real 2.50)
 
 X, Z0, R = 0.44, 1.00, 0.015     # front rungs' axis x, the start row, rung radius
 HY = {'v2': 0.157, 'real': 0.208}[ROBOT]   # |y| of each hook at the start (the keyframe; climb_task.robot_check)
@@ -41,48 +42,53 @@ PARK_FLOOR = 50.0                # m: Checker's stand-in for no wall at all (rl.
 CLEAR = 0.02                     # m every rung but the start one keeps from the robot at the start
 OUT = 0.20                       # m each row above stands further from the wall (family 3), each
                                  # row below nearer it (family 4), than the row it is climbed from
-FACE = 0.06                      # m from the nearest rung's axis to its wall's face
 PROBE_P = 0.25                   # of a family's walls put one parameter at its candidate
 
 # family -> ((parameter, sampled from, first level, last level, step), ...). Integers are
 # counts. The last levels are the benchmark's value or a margin past it, and the robot's
 # measured reach (rl.lessons) bounds the rest.
 FAMILIES = {
-    1: (('shift', 0.0, 0.30, 1.40, 0.10),),                        # lesson 1: 1.10
-    2: (('gaps', 1, 1, 2, 1), ('width', 0.04, 0.04, 0.30, 0.02)),  # lesson 2: 2 x 0.25
+    fam(1): (('shift', 0.0, 0.30, 1.40, 0.10),),                        # lesson 1: 1.10
+    fam(2): (('gaps', 1, 1, 2, 1), ('width', 0.04, 0.04, 0.30, 0.02)),  # lesson 2: 2 x 0.25
     # rows above, each OUT further from the wall: a row is at most 0.45 up -- reaching out
     # costs the free hook height (0.52 m up 0.15-0.25 m out); CEM found 0.20-0.40, not 0.45.
     # 0.05-0.10 out, the base swung onto the lowest of two rows
-    3: (('rows', 1, 1, 2, 1), ('spacing', 0.20, 0.20, 0.45, 0.05)),   # lesson 3: 2 x 0.40
-    4: (('rows', 1, 1, 2, 1), ('spacing', 0.20, 0.20, 0.45, 0.05)),   # lesson 4: 2 x 0.40, down
+    fam(3): (('rows', 1, 1, 2, 1), ('spacing', 0.20, 0.20, 0.45, 0.05)),   # lesson 3: 2 x 0.40
+    fam(4): (('rows', 1, 1, 2, 1), ('spacing', 0.20, 0.20, 0.45, 0.05)),   # lesson 4: 2 x 0.40, down
     # a staircase step stays inside the static reach down (0.65 m at 0.15 m aside)
-    5: (('steps', 1, 1, 3, 1), ('drop', 0.25, 0.30, 0.45, 0.05),   # lesson 5: 3 steps,
+    fam(5): (('steps', 1, 1, 3, 1), ('drop', 0.25, 0.30, 0.45, 0.05),   # lesson 5: 3 steps,
         ('gap', 0.05, 0.10, 0.30, 0.05)),                          #   <= 0.40 down, <= 0.20 on
-    6: (('rise', 0.30, 0.30, 0.50, 0.05), ('scatter', 0.0, 0.02, 0.08, 0.02)),   # lesson 6: 0.46
-    7: (('side', 0.60, 0.60, 1.10, 0.05),),                        # lesson 7: 1.00
+    fam(6): (('rise', 0.30, 0.30, 0.50, 0.05), ('scatter', 0.0, 0.02, 0.08, 0.02)),   # lesson 6: 0.46
+    fam(7): (('side', 0.60, 0.60, 1.10, 0.05),),                        # lesson 7: 1.00
     # lesson 8: 0.63. The real robot's back (the battery backpack; the rear power shelf gone 2026-12-06):
     # usable at 0.40 on 0 of 30 walls, 0.42 on 10, 0.46 on 15, 0.50 on 16, 0.60 on 21 (with the shelf:
     # 0.50 on 0, 0.60 on 17)
-    8: (('behind', *{'v2': (0.35, 0.35), 'real': (0.45, 0.45)}[ROBOT], 0.70, 0.05),),
+    fam(8): (('behind', *{'v2': (0.35, 0.35), 'real': (0.45, 0.45)}[ROBOT], 0.70, 0.05),),
     # the swing gap runs from the 0.58 m a still hang crosses to lesson 9's 0.90: the one
     # motion found across 0.90 needed all the reach there is (the catch 1.10 m from the
     # other hook) and no search from further back reached past 1.07 m
-    9: (('gap', 0.30, 0.55, 0.90, 0.05),),
+    fam(9): (('gap', 0.30, 0.55, 0.90, 0.05),),
 }
+if 'monkey_bars' in L:       # the real robot's lesson 3: bars ahead, each 0.25 m on at the first level
+    FAMILIES[L['monkey_bars']] = (('bars', 1, 1, 3, 1), ('spacing', 0.25, 0.25, 0.40, 0.05))   # 3 x 0.35
+FAMILIES = dict(sorted((f, v) for f, v in FAMILIES.items() if f is not None))   # a robot's own lessons only
 
 # family -> the families whose skills it is made of. A family enters the pool only once
 # each of these has passed (train_ppo.Curriculum), so an upgrade never comes before what it
 # upgrades, and a family stuck at 0 % holds back its upgrades and nothing else. With
 # nothing stuck the families enter in their own order (`ORDER`).
-NEEDS = {1: (),
-         2: (1,),        # gaps in the row: a traverse that changes rungs
-         3: (1,),        # rows above: a traverse's re-grip, reached upward
-         4: (1,),        # rows below: the same, reached downward
-         5: (2,),        # down a staircase: each step another rung across a gap
-         6: (2, 3),      # up a tier of short rungs: up, and across the gap between them
-         7: (1,),        # the corner: from the front row onto the side rung, level
-         8: (1,),        # the wall behind: onto the back rung, level
-         9: (2,)}        # a gap past the static reach: crossed by swinging
+NEEDS = {fam(1): (),
+         fam(2): (fam(1),),        # gaps in the row: a traverse that changes rungs
+         fam(3): (fam(1),),        # rows above: a traverse's re-grip, reached upward
+         fam(4): (fam(1),),        # rows below: the same, reached downward
+         fam(5): (fam(2),),        # down a staircase: each step another rung across a gap
+         fam(6): (fam(2), fam(3)),      # up a tier of short rungs: up, and across the gap between them
+         fam(7): (fam(1),),        # the corner: from the front row onto the side rung, level
+         fam(8): (fam(1),),        # the wall behind: onto the back rung, level
+         fam(9): (fam(2),)}        # a gap past the static reach: crossed by swinging
+if 'monkey_bars' in L:
+    NEEDS[L['monkey_bars']] = (fam(1),)   # monkey bars: a traverse's re-grip, reached forward
+NEEDS = dict(sorted((f, v) for f, v in NEEDS.items() if f is not None))
 
 
 def _order(needs):
@@ -100,10 +106,13 @@ assert ORDER == sorted(FAMILIES), ORDER
 
 # where each benchmark lesson sits in its family: every value must lie inside the family's
 # last range, so the benchmark is a wall training can draw
-BENCHMARK = {1: dict(shift=1.10), 2: dict(gaps=2, width=0.25), 3: dict(rows=2, spacing=0.40),
-             4: dict(rows=2, spacing=0.40), 5: dict(steps=3, drop=0.40, gap=0.20),
-             6: dict(rise=0.46, scatter=0.04), 7: dict(side=1.00), 8: dict(behind=0.63),
-             9: dict(gap=0.90)}
+BENCHMARK = {fam(1): dict(shift=1.10), fam(2): dict(gaps=2, width=0.25), fam(3): dict(rows=2, spacing=0.40),
+             fam(4): dict(rows=2, spacing=0.40), fam(5): dict(steps=3, drop=0.40, gap=0.20),
+             fam(6): dict(rise=0.46, scatter=0.04), fam(7): dict(side=1.00), fam(8): dict(behind=0.63),
+             fam(9): dict(gap=0.90)}
+if 'monkey_bars' in L:
+    BENCHMARK[L['monkey_bars']] = dict(bars=3, spacing=0.35)
+BENCHMARK = dict(sorted((f, v) for f, v in BENCHMARK.items() if f is not None))
 
 
 def keep(families):
@@ -184,7 +193,7 @@ def sample(family, level, rng, exact=None):
     p = {s[0]: draw(*s) for s in FAMILIES[family]}
     rungs, walls, hang = [], [_front()], 1
     d = rng.uniform(-0.15, 0.15)                   # the goals off centre, on a full row
-    if family == 1:                                # along the start row
+    if family == fam(1):                                # along the start row
         dL, dR = rng.uniform(0, p['shift'], 2)
         if 'shift' in exact:                       # one hand all the way
             dL, dR = (p['shift'], dR) if rng.random() < 0.5 else (dL, p['shift'])
@@ -192,7 +201,7 @@ def sample(family, level, rng, exact=None):
         yL, yR = HY + dL, -HY + dR
         rungs = [_row(rng.uniform(-0.9, -0.6), yL + SEAT + rng.uniform(0.03, 1.2), Z0)]
         goals, goal_rungs = [np.array([X, yL, Z0]), np.array([X, yR, Z0])], [0]
-    elif family == 2:                              # gaps in the start row
+    elif family == fam(2):                              # gaps in the start row
         y = HY + rng.uniform(0.12, 0.30)
         rungs = [_row(rng.uniform(-0.6, -0.45), y, Z0)]
         for i in range(p['gaps']):
@@ -203,15 +212,15 @@ def sample(family, level, rng, exact=None):
         goals, end = _goals_from(y0, rng)
         rungs.append(_row(y0, end, Z0))
         goal_rungs = [len(rungs) - 1]
-    elif family in (3, 4):                         # rows above, each further out (3), or
+    elif family in (fam(3), fam(4)):                         # rows above, each further out (3), or
         m, dz = p['rows'], p['spacing']            # below, each further in (4), to the last
-        up = 1 if family == 3 else -1
+        up = 1 if family == fam(3) else -1
         rungs = [_row(Y0, Y1, Z0 + up * k * dz, x=X - up * k * OUT) for k in range(m + 1)]
         x, z = X - up * m * OUT, Z0 + up * m * dz
         goals, goal_rungs = [np.array([x, HY + d, z]), np.array([x, -HY + d, z])], [m]
-        if family == 4:                            # the wall behind the lowest row; nothing
-            walls, hang = [_front(x + FACE)], 4    # to lean on, so lesson 4's free hang
-    elif family == 5:                              # down a staircase: each step lower, further on
+        if family == fam(4):                       # the wall behind the lowest row; nothing
+            walls, hang = [_front(x + FACE)], fam(4)   # to lean on, so lesson 4's free hang
+    elif family == fam(5):                              # down a staircase: each step lower, further on
         y = HY + rng.uniform(0.12, 0.30)           # the start row ends past the left hook
         rungs, z = [_row(-0.9, y, Z0)], Z0
         for i in range(p['steps']):
@@ -223,7 +232,7 @@ def sample(family, level, rng, exact=None):
         goals, end = _goals_from(y0, rng, z=z)
         rungs.append(_row(y0, end, z))
         goal_rungs = [len(rungs) - 1]
-    elif family == 6:                              # a tier of two short rungs past the start
+    elif family == fam(6):                              # a tier of two short rungs past the start
         y = HY + rng.uniform(0.12, 0.30)           # row's end, each at its own height
         rungs, z = [_row(-0.9, y, Z0)], Z0 + p['rise']
         ln, gp = rng.uniform(0.30, 0.45, 2), rng.uniform(0.20, 0.30, 1)
@@ -235,26 +244,34 @@ def sample(family, level, rng, exact=None):
         goals = [np.array([X, cL + rng.uniform(-0.03, 0.03), zL]),
                  np.array([X, cR + rng.uniform(-0.03, 0.03), zR])]
         goal_rungs = [1, 2]
-    elif family == 7:                              # the side wall, in the corner
+    elif family == fam(7):                              # the side wall, in the corner
         s = p['side']
         ys = -s + 0.06
         rungs = [_row(-(s - 0.10), rng.uniform(0.9, 1.5), Z0),
                  (0.125, np.array([0.125, ys, Z0]), np.array([1.0, 0.0, 0.0]), 0.305)]
-        walls.append(('wall_side', np.array([0.125, -s, 1.0]), np.array([0.0, 1.0, 0.0])))
+        walls.append(('wall_side', np.array([0.125, -s - (FACE - 0.06), 1.0]), np.array([0.0, 1.0, 0.0])))
         goals = [np.array([0.35 + rng.uniform(-0.03, 0.03), ys, Z0]),
                  np.array([0.04 + rng.uniform(-0.03, 0.03), ys, Z0])]
         goal_rungs = [1]
-    elif family == 8:                              # the wall behind the back
+    elif family == fam(8):                              # the wall behind the back
         xb = X - p['behind']
         rungs = [_row(Y0, Y1, Z0), _row(Y0, Y1, Z0, x=xb)]
         walls.append(('wall_back', np.array([xb - FACE, 0.30, 1.0]), np.array([1.0, 0.0, 0.0])))
         goals, goal_rungs = [np.array([xb, HY + d, Z0]), np.array([xb, -HY + d, Z0])], [1]
-    elif family == 9:                              # one gap past the static reach: swing
+    elif family == fam(9):                              # one gap past the static reach: swing
         e = HY + rng.uniform(0.12, 0.30)
         y0 = e + p['gap']
         goals, end = _goals_from(y0, rng)
         rungs = [_row(rng.uniform(-0.6, -0.45), e, Z0), _row(y0, end, Z0)]
         goal_rungs = [1]
+    elif family == L.get('monkey_bars'):           # bars ahead, at the start's height, crossed forward
+        x, y0 = X, rng.uniform(-0.75, -0.55)
+        rungs = [_row(y0, y0 + rng.uniform(1.15, 1.35), Z0)]
+        for _ in range(p['bars']):
+            x += p['spacing'] if 'spacing' in exact else rng.uniform(0.25, p['spacing'])
+            y0 = rng.uniform(-0.75, -0.55)
+            rungs.append(_row(y0, y0 + rng.uniform(1.15, 1.35), Z0, x=x))
+        goals, goal_rungs = [np.array([x, HY + d, Z0]), np.array([x, -HY + d, Z0])], [p['bars']]
     rungs = [(f'rung_g{i}', c, a, h, R) for i, (_, c, a, h) in enumerate(rungs)]
     lay = dict(rungs=rungs, walls=walls, goals=np.asarray(goals, float), goal_rungs=goal_rungs,
                timeout=TIMEOUT, family=family, hang=hang, probe=None, probe_val=0.0)
@@ -401,7 +418,7 @@ def main():
         for name, lo, _, last, _ in FAMILIES[k]:
             v = BENCHMARK[k][name]
             assert lo <= v <= last, f"lesson {k}: {name} {v} outside its family's [{lo}, {last}]"
-    print("benchmark lessons 1..9, both ways round: usable walls, each inside its family's last range")
+    print(f"benchmark lessons {min(FAMILIES)}..{max(FAMILIES)}, both ways round: usable walls, each inside its family's last range")
     t0 = time.perf_counter()
     walls = draw(ck, {f: 1.0 for f in FAMILIES}, first_levels(), rng, 256)
     probed = sum(w['probe'] is not None for w in walls)
