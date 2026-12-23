@@ -133,14 +133,33 @@ class Model:
         free = np.ones(3 * n, bool)
         free[(3 * np.asarray(fixed)[:, None] + np.arange(3)).ravel()] = False
         Kf = self.K[free][:, free]
-        d = Kf.diagonal()
-        Mi = sp.diags(1.0 / d)
+        Mi = self._two_level(Kf, free)
         uf, info = spla.cg(Kf, f.ravel()[free], rtol=tol, maxiter=maxiter, M=Mi)
         u = np.zeros(3 * n)
         u[free] = uf
         self.info = info
         self.marked = np.concatenate([np.asarray(fixed)] + [np.asarray(i) for i, _, _ in loads])
         return u.reshape(-1, 3)
+
+    def _two_level(self, Kf, free, block=6):
+        """Preconditioner: the diagonal, plus an exact solve in the rigid motions (6) of blocks of `block`^3
+        elements. The diagonal alone needs ever more steps the longer and thinner the plates are: the chest
+        at 3 mm was not done after 20000 (2026-12-23)."""
+        _, b = np.unique(np.floor((self.nodes - self.o) / (block * self.h) + 1e-6).astype(int), axis=0, return_inverse=True)
+        b = b.ravel()
+        n, count = len(b), np.bincount(b)
+        x = self.nodes - np.stack([np.bincount(b, self.nodes[:, i]) / count for i in range(3)], 1)[b]
+        x = x / (block * self.h)
+        z, o = np.zeros(n), np.ones(n)
+        R = np.stack([np.stack(c, 1) for c in ((o, z, z), (z, o, z), (z, z, o), (z, -x[:, 2], x[:, 1]),
+                                               (x[:, 2], z, -x[:, 0]), (-x[:, 1], x[:, 0], z))], 2)      # (n, 3, 6)
+        rows = np.repeat(np.arange(3 * n), 6)
+        cols = (6 * b[:, None, None] + np.broadcast_to(np.arange(6), (n, 3, 6))).ravel()
+        P = sp.csr_matrix((R.ravel(), (rows, cols)), shape=(3 * n, 6 * (b.max() + 1)))[free]
+        A = (P.T @ Kf @ P).tocsc()
+        A = A + sp.diags(1e-9 * A.diagonal().max() * np.ones(A.shape[0]), format="csc")        # blocks held, or a line of nodes
+        lu, d = spla.splu(A, permc_spec="MMD_AT_PLUS_A", options=dict(SymmetricMode=True)), 1.0 / Kf.diagonal()
+        return spla.LinearOperator(Kf.shape, matvec=lambda v: d * v.ravel() + P @ lu.solve(P.T @ v.ravel()), dtype=float)
 
     def von_mises(self, u):
         ue = u[self.conn].reshape(len(self.conn), 24)

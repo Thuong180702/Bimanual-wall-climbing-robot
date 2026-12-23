@@ -20,7 +20,7 @@ from real_fea import Model, voxelize
 from real.hip import AL7075
 
 FACTOR, ALLOW = 1.4, 260.0
-PITCH = {"chest": 3.0}            # the chest is big: a coarser grid so the solver converges
+PITCH = {"chest": 2.5, "chest one-hand catch": 2.5}            # the chest is big (1.8 mm: 51 MPa, 2.5: 54, 3.0: 40)
 
 
 def ring(c, axis, r0, r1, lo, hi):
@@ -96,12 +96,16 @@ def cases(design_mass_kg=None):
         return bonded
     out["pelvis"] = (bonded_pelvis, ring((0, 0, 0), "z", 58, 61, P.BR[2], P.BR[3]),
                      [(ring((XY, P.HY, 0), "z", 53.5, 62, P.ZD0 - 0.5, P.ZD0 + 3), G, (330e3, 330e3, 90e3))])   # the socket's flange (2026-12-01)
-    # chest: fixed at the waist (flange + bearing skirt); hanging, each shoulder pulls up with
-    # its flexion actuator's reaction torque, into the 20 mm ring on the drive's front ring (2026-12-01, vendor STEP)
-    out["chest"] = (TO.chest, lambda Pn: (Pn[:, 2] < TO.ZB1 + 0.5) & (np.hypot(Pn[:, 0], Pn[:, 1]) < 84),
-                    [(ring((0, TO.SY - 20, TO.ZS), "y", 72, 84, TO.SY - 20.5, TO.SY - 17), (0, 0, HANG), (0, 400e3, 0)),
-                     (ring((0, -TO.SY + 20, TO.ZS), "y", 72, 84, -TO.SY + 17, -TO.SY + 20.5), (0, 0, HANG), (0, 400e3, 0)),
-                     (lambda Pn: (Pn[:, 0] < -TO.XD + 1) & (np.abs(np.abs(Pn[:, 1]) - 70) < 6), (0, 0, -180), (0, 0, 0))])
+    # chest: held by the waist bearing's outer race in the waist ring (r 75: weight and tilt; 2026-12-23, it was held
+    # over the whole floor out to r 84, which hid the floor), the waist drive's peak (90 N.m) on its boss; hanging,
+    # each shoulder pulls up with its flexion actuator's reaction torque, into the 20 mm ring on the drive's front
+    # ring (2026-12-01, vendor STEP). One-hand catch: 3 x weight up on the left shoulder alone
+    race = ring((0, 0, 0), "z", 73.0, 77.0, P.BR[2] - 0.5, P.BR[3] + 0.5)
+    shoulder = lambda sg: ring((0, sg * (TO.SY - 20), TO.ZS), "y", 72, 84, *sorted((sg * (TO.SY - 20.5), sg * (TO.SY - 17))))
+    waist = (ring((0, 0, 0), "z", 20, 32, TO.ZW - 0.5, TO.ZW + 3), (0, 0, 0), (0, 0, 90e3))
+    pack = (lambda Pn: (Pn[:, 0] < -TO.XD + 1) & (np.abs(np.abs(Pn[:, 1]) - 70) < 6), (0, 0, -180), (0, 0, 0))
+    out["chest"] = (TO.chest, race, [(shoulder(1), (0, 0, HANG), (0, 400e3, 0)), (shoulder(-1), (0, 0, HANG), (0, 400e3, 0)), pack, waist])
+    out["chest one-hand catch"] = (TO.chest, race, [(shoulder(1), (0, 0, 3 * weight), (0, 400e3, 0)), pack, waist])
     # shoulder bracket: fixed on the flexion output; the abduction actuator's front ring brings the
     # hang (0.93 kN), the abduction peak (400 N.m) and the flexion peak passed on to the arm (330 N.m)
     from real import arm as A
