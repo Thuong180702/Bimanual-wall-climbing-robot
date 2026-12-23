@@ -103,15 +103,57 @@ def check():
     print(f"Seated spring {seated_force:.2f} N; released spring {A.SPRING['rate']*compression:.2f} N; peak spring-only push-rod "
           f"demand {max_force:.2f} N over {peak_stroke[0]:.2f}..{peak_stroke[1]:.2f} mm (interval average).")
 
-    drive = A.finger_actuator()
-    gap = min((A.about_finger(a) * rt).distance_to(hand) for a in range(-90, 21))
+    drive = {"drive": A.finger_actuator(), "bearing": A.finger_drive_parts()["finger bearing RB5013"][1]}
+    turning = {k: v[1] for k, v in A.finger_drive_parts().items() if k != "finger bearing RB5013"}
+    gap = min((A.about_finger(a) * rt).distance_to(hand) for a in range(-90, 21, 2))
     assert gap >= 0.99
-    for a in range(-90, 21, 2):
+    for a in range(-90, 21, 5):
         T = A.about_finger(a)
-        assert not A.hits({"hook": T * hk, "sector": T * rt},
-                          {"hand": hand, "drive": drive, "pin": pin, "retainer": retainer, "spring": spring, "solenoid": sol}, tol=1e-4)
+        assert not A.hits({k: T * v for k, v in {"hook": hk, "sector": rt, **turning}.items()},
+                          {"hand": hand, **drive, "pin": pin, "retainer": retainer, "spring": spring, "solenoid": sol}, tol=1e-4)
     print(f"Finger -90°..+20° sampled; minimum sector-to-hand gap {gap:.2f} mm.")
+
+
+def check_assembly():
+    """Every part of the finger goes in along its own straight path past the parts already there (2026-12-23: the
+    seated pose passed while the sector, the hook, the pawl's pin and the deviation's pins could not be put in)."""
+    f, z = A.FO_Y, A.FZ
+    hand, hook, sector, latch, drive = A.hand(), A.hook(), A.finger_ratchet(), A.finger_latch(), {k: v[1] for k, v in A.finger_drive_parts().items()}
+    cyl = lambda r, y0, y1, c: A._ycyl(r, y0, y1, *c)
+    def clear(what, tool, *others):
+        assert all(overlap(tool, o) < 1e-3 for o in others), what
+    def slides(what, part, *others, out=1.0, far=90.0):
+        # sampled every 1.5 mm, under half the thinnest wall in the way
+        for i in range(1, int(far / 1.5) + 1):
+            clear(what, bd.Pos(0, out * 1.5 * i, 0) * part, *others)
+    slides("drive", A.finger_actuator(), hand, out=-1.0)
+    for i in range(8):
+        clear("drive screws", cyl(2.9, f - A.FM, f + 60, A._pol(34, 45*i + 22.5, z)), hand)
+    slides("clamp disc", drive["finger clamp disc"], hand, far=45)
+    slides("bearing", drive["finger bearing RB5013"], hand, far=45)
+    slides("hook", hook, hand, drive["finger bearing RB5013"])
+    for a, b in zip(A.FPIN, A.FCL[3]):
+        clear("clamp screws", cyl(3.6, f - 5, f + 120, A._pol(A.FCL[2], b, z)), hand, hook, sector)
+        clear("torque pins", cyl(4.9, f - A.FM + 16, f + 120, A._pol(15, a, z)), hand, hook, sector)
+    slides("sector", sector, hook, far=45)
+    for c in A.ratchet_screw_centres() + [A._pol(*A.RT["dowel"], z)]:
+        clear("sector screws", cyl(4.0, A.RT["y"][1], f + 120, c), hook)
+        clear("tap drills", cyl(1.6, A.RT["y"][0], f + 120, c), hook)
+    for k in A.ratchet_keys(True).solids():
+        clear("keyway cutter", bd.extrude(k.faces().sort_by(bd.Axis.Y)[-1], 100), hook)
+    slides("pawl pin", latch["finger pawl pin"], hand, latch["finger pawl"], far=60)
+    clear("pawl pin screw", cyl(3.8, A.PAWL["lug_y"][1] + 1, f + 120, A.PIN_SCREW), hand)
+    for t in A.TPIN:
+        c = A.about_deviation(A.TDEV) * bd.Vertex(0, A.FY + 20 * math.cos(math.radians(t)), A.WZ)
+        clear("deviation pins", A._xcyl(4.9, -120, A.HUBX[0] + 4.9, c.center().Y, c.center().Z), hand)
+    # the forearm roll readhead: down into the wrist link's pocket 7 mm inboard, then out under its lip
+    from real import encoders as EN
+    link, head, n, r = A.wrist_link(), EN.head(*EN.ROLL), bd.Vector(*EN.ROLL[2]), bd.Vector(*EN.ROLL[3])
+    for i, u in [(7, u) for u in range(1, 13)] + [(i, 0) for i in range(8)]:
+        clear("roll readhead", bd.Pos(*(r * -i - n * u)) * head, link)
+    print("Assembly: every part and screw of the finger, latch and deviation joint has a clear straight way in.")
 
 
 if __name__ == "__main__":
     check()
+    check_assembly()

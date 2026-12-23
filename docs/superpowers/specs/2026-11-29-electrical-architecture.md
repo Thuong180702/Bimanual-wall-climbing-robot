@@ -2,6 +2,8 @@
 
 **Cập nhật 06/12/2026, bố trí nguồn gọn:** bỏ kệ điện sau lưng (contactor GX12BA, cầu chì Class T + đế, shunt 8255, 4 cầu chì MIDI + 2 đế USCC1I trên ray DIN, rơ-le an toàn Pilz trong hộp kín, nút E-stop/reset XB5). Thay bằng linh kiện tích hợp: BMS trong pin là công tắc chính (MOSFET xả, precharge, ngắt quá dòng/ngắn mạch, cầu chì bắt bu-lông 58 V trong vỏ pin); một **bo chia nguồn** 120 × 85 × 25 mm trong ngực (công tắc MOSFET cho bus động cơ có precharge, 6 cầu chì hàn trên bo, cảm biến dòng Hall, brake chopper); một nút E-stop đỏ 16 mm cạnh nút nguồn trên tấm lưng. Sau lưng chỉ còn balo pin. Các mục bên dưới đã sửa theo; báo cáo 03–04/12 trong `docs/design_review` là lịch sử của phương án cũ.
 
+**Cập nhật 23/12/2026, soát mạch:** bo nguồn P3 sửa 7 lỗi ([interfaces.md](../../../electrical/onboard/power/interfaces.md)); 4 bo nhỏ đi dây lại với hai lớp đất liền (bản cũ không có lớp đất nào); bo MCU có thêm ổ nối J5 sang bo nguồn và 3 trở cuối CAN. Tối cùng ngày: xếp lại linh kiện cả 5 bo vì nhiều tụ lọc nằm xa chân IC 5–36 mm (DRC không báo lỗi này, nay có `place.py check`); bo MCU P3 thu còn 40 × 32 mm, có 3 lỗ vít; thêm [bo 12 V](../../../electrical/onboard/aux12/interfaces.md). Còn thiếu: dây 12 V giữ nguồn tới hai bo móc, cầu chì trên dây 48 V của các nút.
+
 Cập nhật ngày 03/12/2026. Kết quả mới cho cấu hình 113,75 kg, dòng AK80-64, vùng lắp GX12BA và BOM mua thử ở [báo cáo điện và khoang nguồn](../../design_review/2026-12-03-dong-dien-va-khoang-nguon.md). Các số liệu khối lượng và dòng điện dưới đây thuộc cấu hình trước.
 
 Sửa các điểm của `2026-11-29-electrical-audit.md` (trừ mục 5, an toàn/phanh, để sau). Nơi đã làm:
@@ -68,7 +70,7 @@ vòng dòng (chục kHz) và vòng PD (MIT mode: p, v, kp, kd, τff).
   khóa: robot vẫn treo. Xoay nhả nút rồi nhấn nút nguồn để chạy lại.
 - **Precharge**: trên bo chia nguồn, nạp tụ 29 driver qua điện trở rồi mới đóng MOSFET; quyết định đóng theo chênh
   áp pin–bus, không theo bộ đếm thời gian.
-- **Shunt** đo dòng bus, về MCU R (chụp lại theo I²t và để ghi log).
+- **Cảm biến Hall** (ACS772, trên bo nguồn) đo dòng bus, về MCU R (chụp lại theo I²t và để ghi log).
 - **DC-DC**: đầu vào 18–75 V (bao pin cạn 36 V và xung regen), ra 12 V 100 W: Jetson qua carrier, 3 Airy,
   switch, 2 MCU (tự hạ 5/3.3 V). Lấy điện **trước** công tắc bus động cơ: cắt động cơ thì máy tính vẫn sống.
 - **Dây**: trục chính 6 AWG; mỗi tay 8 AWG, mỗi chân 10 AWG silicone; mỗi động cơ theo connector của hãng.
@@ -82,7 +84,7 @@ treo hai móc ~244 W (5.6 A) → ~2 h 50 trên 691 Wh dùng được.
 
 ## 3. Hai MCU và 6 bus CAN
 
-**MCU**: STM32H723 (Cortex-M7 550 MHz, 3 FDCAN, Ethernet MAC). Bo tự làm 40 × 50 mm: 3 transceiver
+**MCU**: STM32H723 (Cortex-M7 550 MHz, 3 FDCAN, Ethernet MAC). Bo tự làm 40 × 32 mm: 3 transceiver
 CAN-FD, PHY Ethernet, nguồn từ 12 V. Làm thử trên NUCLEO-H723ZG trước (133 × 70 mm, không vừa bay).
 
 **Thời gian bus**: CAN 1 Mbit/s, khung 8 byte ≈ 135 µs kể cả bit stuffing; lệnh + phản hồi ≈ 0.27 ms
@@ -137,7 +139,7 @@ trục, đầu đọc nhìn **mặt phẳng** của vòng qua khe ~0.3 mm (chỉ
   - Cổ chân: vòng trong cánh tay quay (moay-ơ tay quay nới từ r 24 lên r 33 để mang vòng), đầu đọc trong tấm
     bắp chân.
 - Nút đọc 30 × 6 × 20 (cổ tay, mặt ngoài tấm wrist link phía trên động cơ gập) và 22 × 6 × 20 (bắp chân, mặt
-  ngoài tấm ngoài cạnh gối): STM32G0 + CAN, lấy 48 V từ dây nhánh gần nhất.
+  ngoài tấm ngoài cạnh gối): STM32G0 + CAN, lấy 48 V từ dây nhánh gần nhất, qua cầu chì 1 A ngay chỗ rẽ.
 - Dây đầu đọc đi trong **rãnh phay Ø5 trên tấm gá** từ đầu đọc ra mép tấm (`encoders.CABLE_*`, cắt bằng
   `encoders.groove` trong `arm.wrist_link`, `arm.gimbal`, `calf.calf`). Nút cổ chân dời ra trước, ngoài tầm tay quay.
 - Dây Ø4: đầu đọc → nút (dây của khớp nghiêng vòng qua mép ngoài tấm wrist link, có vòng dư qua khớp gập
@@ -181,9 +183,10 @@ của MTi-630 cạnh 29 động cơ chạy chục ampe, cần thử trên bàn c
 | Jetson Orin NX + carrier | (-30, -45, 280) | 100 × 80 × 40 | 0.35 |
 | Ethernet switch 8 cổng | (-30, -45, 313), trên trụ đỡ trên Jetson | 80 × 60 × 15 | 0.08 |
 | IMU MTi-630 | (0, 25, 272) | 57 × 42 × 24 | 0.06 |
-| MCU L | (55, 1, 268) | 40 × 50 × 15 | 0.05 |
-| MCU R | (55, -52, 268) | 40 × 50 × 15 | 0.05 |
-| DC-DC | (58, 50, 267) | 58 × 37 × 13 | 0.44 |
+| MCU L | (58, 20, 293) | 32 × 40 × 8 | 0.02 |
+| MCU R | (58, -20, 293) | 32 × 40 × 8 | 0.02 |
+| DC-DC CQB100W-48S12-C | (50, 0, 267), đế nhôm áp sàn | 37 × 58 × 13 | 0.066 |
+| Bo 12 V | (58, 0, 280), trên DC-DC | 56 × 80 × 14 | 0.04 |
 | Bo nguồn | (-60, 61, 275), cạnh cửa connector pin | 56 × 52 × 30 | 0.30 |
 | Điện trở hãm | (-2, 68, 268), bắt lên tấm đáy | 52 × 30 × 16 | 0.05 |
 | Nút nguồn | (-81, 0, 450), xuyên tấm lưng | Ø16, sâu 20 | 0.01 |
@@ -211,12 +214,12 @@ qua khung.
 lưng. Quét khớp cổ tay nghiêng -30..20° và ngón -90..20°: không va chạm. Robot 102.77 kg.
 
 **Cuộn hút nhả cóc ngón (2026-11-30)**: nút gauge ở bàn tay thêm một MOSFET kênh N phía thấp + diode
-dập, PWM thẳng từ 48 V theo kiểu hút mạnh rồi giữ nhẹ (peak-and-hold), lệnh qua CAN. Mất điện thì cuộn nhả, con cóc
+dập, PWM từ 48 V của chính nhánh tay (sau công tắc bus, qua cầu chì 1 A trên dây), duty ≤ 50 % vì cuộn là loại 24 V, hút mạnh rồi giữ nhẹ, lệnh qua CAN. Mất điện thì cuộn nhả, con cóc
 tự ăn vào răng: an toàn khi đang treo.
 
 **Phần cứng trên robot còn mở**
 1. Ngưỡng ngắt quá dòng của BMS trong pin ≥ 300 A / 10 s: ghi vào yêu cầu khi đặt pin.
-2. Điện trở đầu cuối 120 Ω: nằm trên bo MCU (đầu bus) và trên linh kiện cuối mỗi chuỗi (nút gauge ở L2/R2;
+2. Điện trở đầu cuối 120 Ω: nằm trên bo MCU (đầu bus, R13–R15) và trên linh kiện cuối mỗi chuỗi (nút gauge ở L2/R2;
    đầu nối chặn ở khuỷu cho L1/R1, ở cổ chân cho L3/R3).
 3. Dây điện: đã vẽ (mục 7).
 4. Dừng khẩn: nút 16 mm trên tấm lưng, mở công tắc bus động cơ trên bo chia nguồn (06/12).

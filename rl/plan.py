@@ -24,6 +24,13 @@ so a posture that only passes through its target does not count. Options:
     --start P   carry on from that chain's end (a climb found in parts)
     --ik i:F    phase i's keyframes on the way to the pose in F (a 6-number base, then the
                 joints in rl.estimator.JOINTS' order), found by least squares (`ik`)
+    --pose      each 'over' phase with no --init or --ik of its own starts on the way to a still
+                one-hand hang with its throat over the rung, found by least squares (`_pose`), by
+                a point on the side the hook goes on from; a hook on the rung's wrong side fails.
+                The real robot hangs free, a wall 2.5 m off: from the hang itself f3r20's phase
+                0 stood at 0.29 after 20 iterations, from that pose it was solved at the 20th
+                A phase solved with an arm leaning on the body is searched once more, the
+                leaning priced (LEAN)
     --noise S   each candidate judged by its mean over --draws runs with the policy's noise S
                 on every setpoint move, the keyframes still tracked, each phase begun where the
                 ones before it ended noisy: gpu14's lesson-8 climbs, found noise-free, held 22-32
@@ -49,8 +56,12 @@ from . import ROBOT
 from .lessons import fam
 OUT = os.path.join(os.path.dirname(HERE), 'out', 'plan' if ROBOT == 'v2' else f'plan_{ROBOT}')   # a robot's own chains
 PRE, SUB = 0.045, 20          # m the throat goes over a rung before seating; substeps a control step
+LEAN = 0.05              # what a whole phase with an arm leaning on the robot's own body costs (--pose):
+                         # f6r30 swung with the forearm on the lidar cage, and there the full robot
+                         # parted from the simplified one and fell. Allowed, never preferred
 HILL_TOL = 0.01
 TURN_X = 0.7
+WEB_X = 0.021                 # m a seated rung's axis lies from the hook's own axis, toward its open side: web 6 mm + R
 OPEN, SHUT = 0.349, np.radians(-25)
 S = 0.0375                    # rl.walls.SEAT: a goal's closest to a rung end
 from .walls import HY            # |y| of each hook at the hang: v2's 0.157, the real robot's 0.208
@@ -64,13 +75,16 @@ def _step(rung, L=(0.10, 0.25), R=(-0.25, -0.05), over=(5.0, 5), last=(5.0, 5), 
 
 def _f6():
     """onto one tier of two short rungs (rl.rsi.ref_wall(6)), a climber's order: L up onto the
-    tier, R on to the start row's end, R up behind L, L across the gap"""
-    return [('L', 'rung_g0', 0.27, 0.3375, 'over', 2.0, 2, 0.4), ('L', 'rung_g0', 0.27, 0.3375, 'seat', 1.5, 2, 0.6),
+    tier, R on to the start row's end, R up behind L, L across the gap. The real robot, on L alone
+    under the tier, takes R straight up: its seat at the row's end came out 0.105, 48 mm of live
+    hill (f6r30, 2026-12-22)"""
+    p = [('L', 'rung_g0', 0.27, 0.3375, 'over', 2.0, 2, 0.4), ('L', 'rung_g0', 0.27, 0.3375, 'seat', 1.5, 2, 0.6),
             ('R', 'rung_g0', 0.08, 0.15, 'over', 2.0, 2, 0.4), ('R', 'rung_g0', 0.08, 0.15, 'seat', 1.5, 2, 0.6),
             ('L', 'rung_g1', 0.74, 0.8375, 'over', 6.0, 6, 0.5), ('L', 'rung_g1', 0.74, 0.8375, 'seat', 2.0, 2, 0.8),
             ('R', 'rung_g0', 0.22, 0.3375, 'over', 2.5, 3, 0.4), ('R', 'rung_g0', 0.22, 0.3375, 'seat', 1.5, 2, 0.6),
             ('R', 'rung_g1', 0.53, 0.59, 'over', 5.0, 5, 0.5), ('R', 'rung_g1', 0.53, 0.59, 'seat', 2.0, 2, 0.8),
             ('L', 'rung_g2', 1.16, 1.43, 'over', 5.0, 5, 0.5), ('L', 'rung_g2', 1.16, 1.43, 'seat', 2.0, 2, 0.8)]
+    return p if ROBOT == 'v2' else p[:6] + p[8:]
 
 
 def _f9(gap):
@@ -252,11 +266,33 @@ def _objective(i):
     xr = t.segs[rung][0][0]                       # the rung's own distance from the wall
     if o['turn'] and xr < 0.3:                    # a rung behind the start row: turned round
         f += o['turn'] * max(0.0, float(d.xmat[t.env.hook[hand]].reshape(3, 3)[0, 0]) + TURN_X)
+    # --pose: the rung on the hook's open side. `_holding` reads force: f3r20's first chain "seated" a hook
+    # pushing on the rung with the back of its web, 46 mm off, both hands "holding" (2026-12-22)
+    b, wrong = t.env.hook[hand], 0.0
+    if o.get('pose'):
+        side = float((np.array([xr, d.xpos[b][1], z]) - d.xpos[b]) @ d.xmat[b].reshape(3, 3)[:, 0])
+        wrong = 3.0 * max(0.0, WEB_X - side) + (0.1 if side < WEB_X - 0.01 else 0.0)
+        wrong += _band(p[1], lo + 0.01, hi - 0.01) - _band(p[1], lo, hi)     # 1 cm clear of a rung's last seat
+        # ...and the holding hand a hold as ClimbTask counts it: f6r30's slid 20 mm past its rung's
+        # end under the robot and fell from it on the full one
+        wrong += 0.0 if t._holding()['LR'.index(anchor)] else 0.1
     if mode == 'over':
-        return float(np.hypot(p[0] - xr, p[2] - (z + PRE))) + f + drift + 0.1 * v
+        if o.get('pose') and t._contact(hand)[0] > 0.0:           # over it, not against it
+            wrong += 0.1
+        return float(np.hypot(p[0] - xr, p[2] - (z + PRE))) + f + wrong + drift + 0.1 * v
+    f += wrong
     ok = t._holding()['LR'.index(hand)] and rung in t._contact(hand)[1]
     return float(np.hypot(p[0] - xr, p[2] - z)) + f + (0.0 if mode == 'slide' else drift) + \
         (0.0 if ok else 0.3) + 0.2 * v
+
+
+def _leans(m, d):
+    """is an arm against the robot's own body (rl.mjx_scene.ARM_SELF)? v2 has no such pairs"""
+    if 'own' not in G:
+        has = lambda *tags: np.array([any(t in m.geom(g).name for t in tags) for g in range(m.ngeom)])
+        G['own'], G['fit'] = has(':self', ':guard', ':legcap'), has(':self')
+    a, b = d.contact.geom[:, 0], d.contact.geom[:, 1]
+    return bool((G['own'][a] & G['own'][b] & (G['fit'][a] | G['fit'][b])).any())
 
 
 def rollout(theta, job, record=False, seed=None):
@@ -264,6 +300,7 @@ def rollout(theta, job, record=False, seed=None):
     policy's noise (--noise, of an action in [-1, 1]) and the keyframes still tracked"""
     from .climb_task import ACT_SCALE
     i, start, ctrl0, cmin = job[:4]
+    price = LEAN if job[5:] else 0.0
     rng = None if seed is None else np.random.default_rng(seed)
     hand, _, _, _, mode, T, K, hold = G['phases'][i][:8]
     anchor = hand if mode == 'slide' else ('R' if hand == 'L' else 'L')
@@ -283,7 +320,7 @@ def rollout(theta, job, record=False, seed=None):
     fm, fa = (G['FL'], G['FR']) if hand == 'L' else (G['FR'], G['FL'])
     if mode == 'slide':                        # the free hand is the other one: it opens
         fm, fa = fa, fm
-    off, log, hill = 0, [], 0.0
+    off, log, hill, lean = 0, [], 0.0, 0
     cmin = min(cmin, float(t._live().sum()))
     for k in range(n + nh):
         tk = (k + 1) * dt
@@ -310,13 +347,17 @@ def rollout(theta, job, record=False, seed=None):
         if not np.all(np.isfinite(d.qpos)):
             return 50.0, log, ctrl
         off = off + 1 if t._contact(anchor)[0] < 5.0 else 0
-        if off * dt > 0.25:                    # the holding hand let go: a fall
+        # ...or a leg on a rung or a wall, where ClimbTask ends the episode (rl.legs): the search
+        # saw neither, and `_replays` threw the finished climb away
+        if off * dt > 0.25 or t.leg_hit():     # the holding hand let go: a fall
             return 20.0 + 10.0 * (n + nh - k) / (n + nh), log, ctrl
+        if price or record:
+            lean += _leans(m, d)
         if G['opts']['hill'] or record:
             c = float(t._live().sum())
             hill, cmin = max(hill, c - cmin), min(cmin, c)
-    G['hill'], G['cmin'] = hill, cmin
-    return _objective(i) + G['opts']['hill'] * max(0.0, hill - HILL_TOL), log, ctrl
+    G['hill'], G['cmin'], G['lean'] = hill, cmin, lean / (n + nh)
+    return _objective(i) + G['opts']['hill'] * max(0.0, hill - HILL_TOL) + price * lean / (n + nh), log, ctrl
 
 
 def _eval(args):
@@ -327,7 +368,7 @@ def _eval(args):
     f = rollout(theta, job)[0]
     if not G['opts']['noise']:
         return f
-    i, _, _, cmin, bank = job
+    i, _, _, cmin, bank = job[:5]
     return f + float(np.mean([rollout(theta, (i, s, c, cmin), seed=it * 1000 + k)[0]
                               for k, (s, c) in enumerate(bank)]))
 
@@ -335,7 +376,7 @@ def _eval(args):
 def cem(job, mean, sigma, iters, pool, pop=120, elite=12, seed=0):
     rng = np.random.default_rng(seed)
     best = (1e9, mean.copy())
-    t0 = time.time()
+    t0, was = time.time(), []
     for it in range(iters):
         X = mean + sigma * rng.standard_normal((pop, len(mean)))
         X[0] = best[1]
@@ -352,8 +393,67 @@ def cem(job, mean, sigma, iters, pool, pop=120, elite=12, seed=0):
         if it % 10 == 0 or it == iters - 1:
             print(f"  phase {job[0]} it {it:3d}: best {best[0]:.3f}  elite {f[idx].mean():.3f}  "
                   f"[{time.time() - t0:.0f} s]", flush=True)
-        if best[0] < 0.004 and it >= 15:
+        if best[0] < (0.01 if G['opts']['pose'] else 0.004) and it >= 15:     # --pose: 1 cm, a fifth of what solves
             break
+        was.append(best[0])            # --pose: solved, and no better by a tenth in 15 iterations
+        if G['opts']['pose'] and best[0] < 0.05 and it >= 15 and was[-16] - best[0] < 0.1 * best[0]:
+            break
+    return best
+
+
+def _pose(args):
+    """--pose: a still one-hand hang from `start` with phase i's throat (dx, dz) from its rung (at `y`,
+    or in the phase's band when None), by least squares from `n` postures round `x0` (default: the start's) -> (its worst miss, the base's place and
+    turn and the joint targets for MOV): the holding hook where it is, the centre of mass under it, joints
+    in range, nothing but the hooks touching"""
+    from scipy.optimize import least_squares
+    i, start, seed, n, (dx, dz, y), x0 = args
+    hand, rung, lo, hi = G['phases'][i][:4]
+    order = (G['phases'][i][8] if len(G['phases'][i]) > 8 else True) and y is None
+    t, m, d, MOV = G['t'], G['m'], G['d'], G['MOV']
+    mujoco.mj_setState(m, d, start, mujoco.mjtState.mjSTATE_INTEGRATION)
+    mujoco.mj_forward(m, d)
+    an = 'R' if hand == 'L' else 'L'
+    adr = np.array([m.jnt_qposadr[m.actuator_trnid[k, 0]] for k in range(m.nu)])
+    q0, p0 = d.qpos.copy(), t._throat_true(an).copy()
+    R = lambda s: d.xmat[t.env.hook[s]].reshape(3, 3)
+    a0, f0, c = R(an).copy(), R(hand).copy(), t.segs[rung][0]
+    hook = np.array(['hook' in m.body(m.geom_bodyid[g]).name for g in range(m.ngeom)])
+    lim = m.actuator_ctrlrange[MOV]
+
+    def miss(x):
+        d.qpos[:] = q0
+        d.qpos[:3] = x[:3]
+        a, turn = float(np.linalg.norm(x[3:6])), np.zeros(4)
+        mujoco.mju_axisAngle2Quat(turn, x[3:6] / max(a, 1e-9), a)
+        mujoco.mju_mulQuat(d.qpos[3:7], turn, q0[3:7])
+        d.qpos[adr[MOV]] = x[6:]
+        d.qpos[adr[G['FL' if hand == 'L' else 'FR']]] = OPEN
+        mujoco.mj_kinematics(m, d)
+        mujoco.mj_comPos(m, d)
+        mujoco.mj_collision(m, d)
+        P = {s: t._throat_true(s) for s in 'LR'}
+        p, h, com, A, F = P[hand], P[an], d.subtree_com[t.env.base], R(an), R(hand)
+        deep = sum(max(0.0, 0.004 - x.dist) for x in d.contact if not (hook[x.geom1] or hook[x.geom2]))
+        return np.r_[10 * (h - p0), 3 * (A[:, 1] - a0[:, 1]), 10 * (p[0] - c[0] - dx), 10 * (p[2] - c[2] - dz),
+                     10 * (_band(p[1], lo + 0.01, hi - 0.01) if y is None else p[1] - y), 2 * (F[1, 1] - f0[1, 1]),
+                     max(0.0, 0.8 - F[2, 2] * np.sign(f0[2, 2])), max(0.0, 0.9 - A[2, 2] * np.sign(a0[2, 2])),
+                     10 * _band(P['L'][1] - P['R'][1], G['opts']['sep'] + 0.01, 9.0) if order else 0.0,
+                     8 * (com[0] - h[0]), 8 * _band(com[1] - h[1], -0.02, 0.02), 20 * deep,
+                     0.02 * (x[6:] - near)]
+
+    rng, best = np.random.default_rng(seed), (1e9, None)
+    spread = 0.35 if x0 is None else 0.1
+    x0 = np.r_[q0[:3], np.zeros(3), q0[adr[MOV]]] if x0 is None else x0
+    near = x0[6:].copy()
+    lb, ub = np.r_[q0[:3] - 1, -2 * np.ones(3), lim[:, 0] + 0.02], np.r_[q0[:3] + 1, 2 * np.ones(3), lim[:, 1] - 0.02]
+    for _ in range(n):
+        x = np.clip(x0 + spread * rng.standard_normal(len(x0)) * np.r_[0.3 * np.ones(3), np.ones(len(x0) - 3)],
+                    lb + 1e-6, ub - 1e-6)
+        x = least_squares(miss, x, bounds=(lb, ub), max_nfev=60).x
+        f = float(np.abs(miss(x)[:-len(MOV)]).max()) + (1.0 if t.leg_hit() else 0.0)
+        if f < best[0]:
+            best = (f, x.copy())
     return best
 
 
@@ -363,13 +463,18 @@ def search(plan, seed, iters, workers, opts):
     phases = PLANS[plan][4]
     start, ctrl = _state(), G['d'].ctrl.copy()
     chain = dict(plan=plan, start=start.copy(), ctrl0=ctrl.copy(), phases=[])
+    done = 0
     if opts['start']:                          # carry on from another chain's end
         prev = pickle.load(open(opts['start'], 'rb'))
         m, d = G['m'], G['d']
+        if prev['plan'] == plan:               # this plan's own, stopped partway: from its last solved phase
+            prev['phases'] = [ph for ph in prev['phases'] if ph['objective'] <= 0.05]
+            done = len(prev['phases'])
         for ph in prev['phases']:
             for c in ph['ctrl_log']:
-                d.ctrl[:] = c
-                mujoco.mj_step(m, d, SUB)
+                for _ in range(SUB):               # as rollout steps it, the legs' interlock included
+                    d.ctrl[:] = G['t'].env.leg_guard.command(np, d.qpos, c) if len(G['t'].env.leg_guard.indices) else c
+                    mujoco.mj_step(m, d)
         chain['phases'] = list(prev['phases'])
         start, ctrl = _state(), d.ctrl.copy()
     init = pickle.load(open(opts['init'], 'rb')) if opts['init'] else None
@@ -381,22 +486,61 @@ def search(plan, seed, iters, workers, opts):
     path = os.path.join(OUT, f"{plan}_s{seed}.pkl")
     with Pool(workers, initializer=_init, initargs=(plan, opts)) as pool:
         for i, ph in enumerate(phases):
+            if i < done:
+                continue
             hand, rung, lo, hi, mode, T, K, hold = ph[:8]
             sig = 0.6 if mode == 'over' else 0.25
             mean = np.concatenate([np.tile(ctrl[MOV], K), [0.3]])
             sigma = np.concatenate([np.full(K * 15, sig), [0.25]])
-            if str(i) in ik:                   # on the way to a pose found by least squares
-                q = np.load(ik[str(i)])[6:][MOV]
+            warm = init and i < len(init['phases']) and len(init['phases'][i]['theta']) == len(mean)
+            q = np.load(ik[str(i)])[6:][MOV] if str(i) in ik else None
+            if opts['pose'] and mode == 'over' and q is None and not warm:
+                # the hook opens toward +x: it leaves a rung and comes over one on the -x side, and onto a row
+                # above from under it. Straight there, f3r20's stopped with the rung behind its web, and
+                # f4r20's right one, on its way down, against the rung it had not left (2026-12-22)
+                c, p = G['t'].segs[rung][0], G['t']._throat_true(hand)
+                via = (-0.08, -0.05 if c[2] > p[2] + 0.1 else PRE, None)
+                off = (float(p[0] - c[0]) - 0.08, float(p[2] - c[2]) + 0.01, float(p[1]))
+                solve = lambda at, x0: min(pool.map(_pose, [(i, start, seed * 1009 + k, 12, at, x0)
+                                                            for k in range(48)], chunksize=1), key=lambda b: b[0])
+                miss, x = solve((-0.01, PRE, None), None)
+                miss1, x1 = solve(via, x)
+                print(f"  phase {i}: a still hang with {hand} over {rung}, off by {miss:.3f}, past the point "
+                      f"beside it, off by {miss1:.3f}", flush=True)
+                way = [(0.0, ctrl[MOV]), (0.6, x1[6:]), (1.0, x[6:])]
+                if K > 3:
+                    miss0, x0 = solve(off, np.r_[start[1:4], np.zeros(3), ctrl[MOV]])
+                    print(f"  phase {i}: ...and past the point beside the rung it leaves, off by {miss0:.3f}", flush=True)
+                    way.insert(1, (0.25, x0[6:]))
+                at, qs = np.array([w[0] for w in way]), np.array([w[1] for w in way])
+                mean = np.concatenate([*[[np.interp((k + 1) / K, at, q) for q in qs.T] for k in range(K)],
+                                       [0.2 if K > 3 else 0.6]])
+                sigma = np.concatenate([np.full(K * 15, 0.2), [0.15]])
+            if q is not None:                  # on the way to a pose found by least squares
                 lo_, hi_ = G['m'].actuator_ctrlrange[MOV, 0], G['m'].actuator_ctrlrange[MOV, 1]
                 keys = [ctrl[MOV] + (q - ctrl[MOV]) * (k + 1) / K for k in range(K)]
                 mean = np.concatenate([np.clip(np.concatenate(keys), np.tile(lo_, K), np.tile(hi_, K)), [0.6]])
                 sigma = np.concatenate([np.full(K * 15, 0.3), [0.15]])
-            if init and i < len(init['phases']) and len(init['phases'][i]['theta']) == len(mean):
+            if warm:
                 mean = np.array(init['phases'][i]['theta'], float)          # searched near that phase
                 sigma = np.concatenate([np.full(K * 15, 0.5 * sig), [0.15]])
             job = (i, start, ctrl, cmin, bank)
             f, theta = cem(job, mean, sigma, iters, pool, seed=seed + i)
-            f2, log, ctrl = rollout(theta, job, record=True)
+            f2, log, end = rollout(theta, job, record=True)
+            if opts['pose'] and f2 <= 0.05 and G['lean'] > 0.0:    # solved: now without leaning on the body.
+                # Priced from the start, f6r30's catch stayed at 0.100 for 90 iterations; from the leaning
+                # solution it came to 0.024 and followed on the full robot (2026-12-23)
+                was = G['lean']
+                _, th = cem((*job, True), theta.copy(), np.concatenate([np.full(K * 15, 0.5 * sig), [0.15]]),
+                            iters, pool, seed=seed + i)
+                f3, log3, end3 = rollout(th, job, record=True)
+                print(f"  phase {i}: an arm on the body {was:.0%} of it, then {G['lean']:.0%} "
+                      f"(objective {f2:.3f}, then {f3:.3f})", flush=True)
+                if f3 <= 0.05:
+                    f2, log, end, theta = f3, log3, end3, th
+                else:                          # what `_state` below reads is the last rollout's
+                    rollout(theta, job, record=True)
+            ctrl = end
             cmin0, cmin, hill = cmin, G['cmin'], G['hill']
             start = _state()
             t = G['t']
@@ -529,19 +673,34 @@ def _solved(path):
 
 
 def _replays(name, plan):
-    """rl/fixtures/<robot>/<name>.npz climbs its wall through ClimbTask.step, as rl.rsi builds it"""
+    """rl/fixtures/<robot>/<name>.npz climbs its wall through ClimbTask.step, as rl.rsi builds it, at a
+    positive return -> why not, or None"""
     from .rsi import replay, ref_wall, HILL_MAX
     f, h, side, rows, _ = PLANS[plan]
+    path, book = os.path.join(FIXTURES, name + '.npz'), {}
     try:
-        _, won, hill = replay(ref_wall(f, h, side, rows), os.path.join(FIXTURES, name + '.npz'))
+        _, won, hill = replay(ref_wall(f, h, side, rows), path, book)
+        assert book['ret'] > 0, f"a correct climb that earns {book['ret']:+.2f}"
     except AssertionError as e:
         return f"fails on replay: {e}"
     return None if hill <= HILL_MAX else f"climbs {hill * 1000:.0f} mm of live potential (HILL_MAX {HILL_MAX * 1000:.0f})"
 
 
+def _on_full(name, plan):
+    """...and on the full robot, open loop. Preferred, not asked: of v2's eleven searched climbs five
+    fall there (f3_s20, all four of family 6), and its policies learnt from them climb both"""
+    from .rsi import replay, ref_wall
+    f, h, side, rows, _ = PLANS[plan]
+    try:
+        return bool(replay(ref_wall(f, h, side, rows), os.path.join(FIXTURES, name + '.npz'), robot='full')[1])
+    except AssertionError:
+        return False
+
+
 def campaign(seeds, iters, workers, cores, dry=False):
-    """CAMPAIGN on `cores`: each plan `seeds` times (--workers each), a plan only once the chain it
-    starts from is found; of a plan's solved chains, the lowest hill whose fixture replays is kept.
+    """CAMPAIGN on `cores`: each plan `seeds` times (--workers each), a plan only once the search
+    of the chain it starts from is over; of a plan's solved chains the lowest hill whose fixture replays is
+    kept, one the full robot follows too before any other.
     A chain already solved on this robot is not searched again (a stopped campaign carries on).
     Then rl.rsi builds the table. Logs: out/plan_<robot>/<plan>_s<seed>.log"""
     import subprocess, threading
@@ -567,7 +726,7 @@ def campaign(seeds, iters, workers, cores, dry=False):
             w = max(k for k in div if k <= max(2, min(workers, cores // max(1, len(live) * seeds), free[0])))
             free[0] -= w
         cmd = [sys.executable, '-m', 'rl.plan', 'search', plan, '--seed', str(seed), '--iters', str(iters),
-               '--workers', str(w), '--hill', '2', *(['--init', init] if init else [])]
+               '--workers', str(w), '--hill', '2', '--pose', *(['--init', init] if init else [])]
         try:
             say(' '.join(cmd[2:]))
             if not dry:
@@ -590,13 +749,20 @@ def campaign(seeds, iters, workers, cores, dry=False):
             return os.path.join(OUT, f"{plan}_best.pkl")
         with ThreadPoolExecutor(seeds) as ex:
             paths = [p for p in ex.map(lambda s: one(plan, s, init), range(seeds)) if p]
+        ok = []
         for p in sorted(paths, key=lambda p: max(ph['hill'] for ph in _solved(p)['phases'])):
             fixture(p, name)
             why = _replays(name, plan)
             if why is None:
-                say(f"{name} <- {p}")
-                return p
-            say(f"{p}: {why}")
+                ok.append(p)
+                if _on_full(name, plan):
+                    say(f"{name} <- {p}, on the full robot too")
+                    return p
+            say(f"{p}: {why or 'falls from the full robot'}")
+        if ok:                                       # none on both: the lowest hill
+            fixture(ok[0], name)
+            say(f"{name} <- {ok[0]}")
+            return ok[0]
         if os.path.exists(os.path.join(FIXTURES, name + '.npz')):
             os.remove(os.path.join(FIXTURES, name + '.npz'))
         say(f"{name}: none of {plan}'s {seeds} seeds found it ({len(paths)} solved)")
@@ -606,9 +772,8 @@ def campaign(seeds, iters, workers, cores, dry=False):
 
     def job(plan, after, name, mir):
         init = fut[after].result() if after else None
-        if after and init is None:
-            say(f"{name}: not searched, {after} found nothing to start from")
-            return None
+        if after and init is None:                   # --pose starts it on its own
+            say(f"{name}: {after} found nothing to start from, searched without it")
         running(plan, True)
         try:
             got = best(plan, init, name)
@@ -666,6 +831,7 @@ def main():
                         "candidate judged by its mean over --draws noisy runs, each phase begun where "
                         "the phases before it ended noisy")
     s.add_argument('--draws', type=int, default=8)
+    s.add_argument('--pose', action='store_true')
     s = sub.add_parser('fixture')
     s.add_argument('chain')
     s.add_argument('name')
@@ -687,7 +853,7 @@ def main():
     if a.cmd == 'search':
         ok = search(a.plan, a.seed, a.iters, a.workers,
                     dict(sep=a.sep, hill=a.hill, turn=a.turn, init=a.init, start=a.start, ik=a.ik,
-                         noise=a.noise, draws=a.draws))
+                         noise=a.noise, draws=a.draws, pose=a.pose))
         sys.exit(0 if ok else 1)
     if a.cmd == 'fixture':
         fixture(a.chain, a.name)

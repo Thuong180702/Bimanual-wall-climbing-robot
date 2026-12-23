@@ -148,7 +148,7 @@ resume onto another is refused.
 
 ### The real robot with legs (`ROBOT=real`, branch `legs-full-robot`)
 
-`ROBOT=real` puts every module here on `urdf/real/` (116.01 kg, 29 drives: v2's 17 and
+`ROBOT=real` puts every module here on `urdf/real/` (115.64 kg, 29 drives: v2's 17 and
 12 leg drives, `cad/tools/gen_real.py` from `cad/src/real/`); unset, everything is v2 as
 in the paper. Its reference climbs are its own, in `rl/fixtures/real/`, searched with
 the legs at STOW:

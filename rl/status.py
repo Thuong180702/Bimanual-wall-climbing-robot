@@ -22,7 +22,7 @@ def show(name):
     print(f"{'run':>10}: out/{name}, walls {st.get('walls_mode')}")
     print(f"{'steps':>10}: {st['timesteps']:,}" + (f"   (checkpoint {age:.0f} s old: is the run alive?)"
                                                     if age > 600 else ""))
-    print(f"{'best':>10}: {st['best']:.2f} of 9 (ADR progress)" if st.get('best', -1) >= 0 else
+    print(f"{'best':>10}: {st['best']:.2f} of {len(c['levels'])} (ADR progress)" if st.get('best', -1) >= 0 else
           f"{'best':>10}: not scored yet")
     print(f"{'lr':>10}: {st['lr']:g}, KL target {st['kl_target']:g}"
           + (f", {st['rollbacks']} rollback(s)" if st.get('rollbacks') else ""))

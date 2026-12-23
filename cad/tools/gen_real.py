@@ -1,4 +1,4 @@
-"""Write urdf/real/: the locked real robot (cad/src/real, ~101.8 kg, ENCOS / CubeMars / MyActuator on
+"""Write urdf/real/: the locked real robot (cad/src/real, ~115.6 kg, ENCOS / CubeMars / MyActuator on
 one 48 V bus) as a MuJoCo scene in the same corridor, with the same sensors and the same interface
 as the paper's v2 robot (urdf/scene.xml): v2's 17 drives first, in v2's order, names, axes and
 ranges, then the 12 leg drives.
@@ -52,6 +52,7 @@ BEARING_KG = {"KD045XP0": 0.35, "KD060XP0": 0.46, "RB5013": 0.27}
 LINKAGE_BEARINGS_KG = 0.15         # 2026-12-01: the ankle's only (2 x 6004, 2 x SI10E, 2 rod ends); hip roll and knee direct
 NO_GEOM = ("linkage bearings", "roll RB7013", "pitch RB7013", "knee RB7013", "forearm bearing KD045XP0", "forearm bearing nut", "wrist flexion bearing RB5013", "deviation bearing RB5013",
            "wrist flexion torque pins", "deviation torque pins", "hip yaw bearing KD045XP0",
+           "finger bearing RB5013", "finger clamp disc", "finger torque pins",
            "finger ratchet", "finger pawl", "finger pawl pin", "finger pawl retainer", "finger latch spring", "finger latch solenoid", "MC115 readhead", "MRA115 ring", "encoder cap crank", "encoder cap foot", "MB080 readhead", "MRA080 ring")
 TOL, ANG = 1.0, 0.8                                    # visual tessellation, mm / rad (2026-11-30: coarser, a training model)
 
@@ -96,7 +97,7 @@ def left_links():
     calf = lambda s: leg(bd.Pos(0, 0, T.ZKN) * s)          # calf frame -> pelvis frame
     act = lambda key, s: (s, ("kg", CAT[key][3]))
     from real import encoders as EN
-    W, WB, FL = A.wrist_actuators(), A.wrist_bearings(), A.finger_latch()
+    W, WB, FL, FD = A.wrist_actuators(), A.wrist_bearings(), A.finger_latch(), A.finger_drive_parts()
     cr = K.ankle_cranks(0.0, 0.0)
     steel = lambda n: n.endswith("rod") or "RB7013" in n or n == "cross"
     def chest_density(name):
@@ -147,11 +148,14 @@ def left_links():
                                              ("finger AK60-39",) + act("AK60-39", A.finger_actuator()),
                                              ("gauge node", A.gauge_node(), ("kg", 0.012)),
                                              ("deviation torque pins", WB["deviation torque pins"][1], STEEL),
+                                             ("finger bearing RB5013", FD["finger bearing RB5013"][1], ("kg", BEARING_KG["RB5013"])),
                                              ("finger pawl", FL["finger pawl"], STEEL), ("finger pawl pin", FL["finger pawl pin"], STEEL),
                                              ("finger pawl retainer", FL["finger pawl retainer"], STEEL),
                                              ("finger latch spring", FL["finger latch spring"], STEEL),
                                              ("finger latch solenoid", FL["finger latch solenoid"], ("kg", 0.026))]),
-        "hook_L": ((0, A.FY, A.FZ), [("hook", A.hook(), AL7075), ("finger ratchet", A.finger_ratchet(), STEEL)]),
+        "hook_L": ((0, A.FY, A.FZ), [("hook", A.hook(), AL7075), ("finger ratchet", A.finger_ratchet(), STEEL),
+                                       ("finger clamp disc", FD["finger clamp disc"][1], STEEL),
+                                       ("finger torque pins", FD["finger torque pins"][1], STEEL)]),
         "hip_yaw_L": ((H.XY, P.HY, 0), [(n, leg(s), STEEL if steel(n) else AL7075) if not n.endswith("act") else
                                      (n,) + act("EC-A10020-24", leg(s)) for n, s in lp["yaw"].items()]
                       + [("hip yaw bearing KD045XP0", leg(bd.Pos(H.XY, 0, H.YB_Z0 + H.YB[2] / 2) * (bd.Cylinder(H.YB[1], H.YB[2]) -

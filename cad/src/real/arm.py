@@ -382,8 +382,9 @@ FX_Y = FB0 + XB[2] + WT - 1.0             # flexion AKE90 output face (faces -y)
 XE = GX0 - XB[2] - sum(XB_G)              # the deviation cup's back end (x 32.6): the finger's body passes 45 mm under it
 HB = (XE + sum(XB_G) - ENC_GAP - 10.0, XE + sum(XB_G) - ENC_GAP)   # the hand's back plate (x 15.6 .. 25.6): behind the
                                           # deviation cup, the hub's way out; its front face the encoder ring's base
-NODE_C = (-5.0, FY - 15.0, WZ - 68.0 + 52.0)   # the gauge node on the ring plate's inboard face, over the finger body
+NODE_C = (-5.0, FY - 15.0, WZ - 68.0 + 57.5)   # the gauge node on the ring plate's inboard face, over the finger body
 TPIN = (0.0, 180.0)
+TDEV = 20.0                               # the deviation's pair turned (deg): clear of the hand's roof, straight in from behind
 
 
 def wrist_actuators():
@@ -450,7 +451,7 @@ def _pin_slots(axis, c, a0, a1, h0, h1):
         if axis == "y":                                                    # 16.5 .. 23.5; 1.06 mm under the ring's
             s = bd.Pos(us, (a0 + a1) / 2, c[1]) * bd.Box(6.8, a1 - a0, 6.1) + bd.Pos(u, (h0 + h1) / 2, c[1]) * bd.Box(12, h1 - h0, 10.5)
         else:                                                              # groove now). flexion: radial along x
-            s = bd.Pos((a0 + a1) / 2, us, c[1]) * bd.Box(a1 - a0, 6.8, 6.1) + bd.Pos((h0 + h1) / 2, u, c[1]) * bd.Box(h1 - h0, 12, 10.5)
+            s = bd.Pos((a0 + a1) / 2, us, c[1]) * bd.Box(a1 - a0, 6.8, 6.1) + _xcyl(5.6, h0, h1, u, c[1])
         cut = s if cut is None else cut + s
     return cut
 
@@ -537,19 +538,26 @@ def wrist_bearings():
     return {"wrist flexion bearing": (5, _axr("y", XB[0], XB[1], FB0, FB0 + XB[2], (0, WZ))),
             "deviation bearing": (6, _axr("x", XB[0], XB[1], GX0 - XB[2], GX0, (FY, WZ))),
             "wrist flexion torque pins": (6, pins("y", (0, WZ), GY0 + 0.5, GY0 + 5.0, FX_Y)),
-            "deviation torque pins": (7, pins("x", (FY, WZ), HUBX[0] + 0.5, HUBX[0] + 5.0, DXO))}
+            "deviation torque pins": (7, about_deviation(TDEV) * pins("x", (FY, WZ), HUBX[0] + 0.5, HUBX[0] + 5.0, DXO))}
 
 
 HUBX = (HB[1] - 3.4, DXO - 1.0)           # the hand's hub: its shoulder behind the inner ring .. 1 mm off the output
 FZ = WZ - 68.0                            # finger axis (y): its body's top passes 45.3 mm from W under the cup's back end
 FO_Y = FY - 6.0                           # finger output face (faces +y); housing ring face at FO_Y - 6, body to FO_Y - 67
 HOOK_B, HOOK_LIP, HOOK_T, HOOK_W = 110.0, 40.0, 12.0, 65.0
+# (2026-12-23) the finger's bearing: one RB5013 in the hand's sleeve, between the drive and the hook, as at the wrist
+# (it replaces the two outboard bearings on a hook-long spindle, whose housing ran through the gimbal's cup and side
+# plate at every pose and closed the hand round a hook that could not be put in). All y from FO_Y.
+FM = 29.0                                 # the drive's output face, inboard of FO_Y
+FBR = (-25.5, -12.5)                      # the bearing: as far out as the deviation's encoder ring (r 40 round W) lets it
+FCL = (28.8, 3.0, 12.0, (90.0, 210.0, 330.0))   # steel clamp disc behind the inner ring: r, thickness, 3 x M4 on r, at deg
+FPIN = (30.0, 150.0, 270.0)               # the three torque pins on the output's 3 x M4 on 30, clear of the ratchet
 
 
 def finger_actuator():
     """AK60-39 envelope: output disk 54 proud 6 of the housing ring, body 79, the rear cover 57 x 6 with its
     power and CAN sockets on the rim (vendor STEP)"""
-    return bd.Pos(0,-16,0) * (_ycyl(27.0, FO_Y - 6, FO_Y, 0, FZ) + _ycyl(39.5, FO_Y - 61, FO_Y - 6, 0, FZ) + _ycyl(28.5, FO_Y - 67, FO_Y - 61, 0, FZ))
+    return bd.Pos(0, -FM, 0) * (_ycyl(27.0, FO_Y - 6, FO_Y, 0, FZ) + _ycyl(39.5, FO_Y - 61, FO_Y - 6, 0, FZ) + _ycyl(28.5, FO_Y - 67, FO_Y - 61, 0, FZ))
 
 
 @machined
@@ -574,20 +582,30 @@ def _hand_body():
                                                 C(0, FZ, 46), C(-35.0, FZ + 64.0, 4.0),
                                                 R(NODE_C[0] - 13, NODE_C[0] + 14, NODE_C[2] - 11, NODE_C[2] + 11))
     ringp = bd.fillet(_xz(rp, FO_Y - 6, 6).edges(), 1.5)
-    sleeve = _ycyl(47.0, FO_Y - 44, FO_Y - 3, 0, FZ) - bd.Pos(0, FO_Y - 24, FZ + 60) * bd.Box(44, 50, 60)
+    # behind the drive's plate the sleeve is open at the top; round the bearing it is whole (the node over it)
+    yp = FO_Y - FM                                                        # the drive's plate: yp - 6 .. yp
+    # (r 51 behind the hook's palm: it sweeps r 49 from y FO_Y - 26 out), open at the top right for the deviation cup
+    sleeve = _ycyl(47.0, yp - 26, FO_Y - 3, 0, FZ) + _ycyl(51.0, yp - 12, FO_Y - 27.5, 0, FZ)
+    sleeve -= _xz(R(-22, 22, FZ + 30, FZ + 90), yp - 36, 30) + _xz(R(22, 60, FZ + 15, FZ + 60), yp - 36, 30)
     part = hub + back + ringp + sleeve
-    part -= _ycyl(40.5, FO_Y - 70, FO_Y - 6, 0, FZ)                       # the finger body's room
-    part -= _ycyl(28.0, FO_Y - 7, FO_Y + 1, 0, FZ)
-    for i in range(8):                                                    # 8 x M3 on 68 (vendor STEP: on 71 sit the
-        a = math.radians(45 * i + 22.5)                                   # housing's own counterbored screws)
-        part -= _ycyl(1.7, FO_Y - 7, FO_Y + 1, 34.0 * math.cos(a), FZ + 34.0 * math.sin(a))
+    part += _ycyl(41.0, yp - 6, FO_Y + FBR[0], 0, FZ)
+    part -= _ycyl(40.5, yp - 70, yp - 6, 0, FZ)                         # the finger body's room
+    part -= _ycyl(28.0, yp - 7, FO_Y + 1, 0, FZ)
+    part -= _ycyl(37.3, yp, FO_Y + 1, 0, FZ)                              # the outer ring's ledge stands past the M3 heads
+    part -= _ycyl(XB[1], FO_Y + FBR[0], FO_Y + 1, 0, FZ)
+    g0 = FO_Y + FBR[1] + XB_G[0]                                          # the outer ring's spiral ring, as in _cup()
+    part -= _axr("y", XB[1] - 1.0, XB[1] + 1.2, g0, g0 + XB_G[1], (0, FZ))
+    for i in range(8):                                                    # 8 x M3 on 68, countersunk (vendor STEP: on
+        x, z = _pol(34.0, 45 * i + 22.5, FZ)                              # 71 sit the housing's own counterbored screws)
+        part -= _ycyl(1.7, yp - 7, yp + 1, x, z)
+        part -= bd.Pos(x, yp - 0.75, z) * bd.Rot(-90, 0, 0) * bd.Cone(1.7, 3.2, 1.5)
     # the latch's lug at the back-top of the finger and a bridge round the hook's boss (outside r 37 of the finger
     # axis: the hook and its ratchet sweep inside 34) from the ring plate to it
     lug = _xz(R(-48, -13.5, FZ + 30, FZ + 53), PAWL["lug_y"][0], PAWL["lug_y"][1] - PAWL["lug_y"][0])
     # over the pawl (it spans z FZ + 18 .. 59 there): a roof plate from the ring plate out to the lug, the lug run up to it
     bridge = _xz(R(-48.0, -22.0, FZ + 60.0, FZ + 68.0), FO_Y - 6, PAWL["lug_y"][1] - FO_Y + 6)
     bridge += _xz(R(-48.0, -22.0, FZ + 44.0, FZ + 61.0), PAWL["lug_y"][0], PAWL["lug_y"][1] - PAWL["lug_y"][0])
-    part += lug + bridge - _ycyl(6.0, PAWL["lug_y"][0] - 1, PAWL["lug_y"][1] + 1, *PAWL["pivot"])
+    part += lug + bridge
     # (fix 7) the solenoid's threaded wall, the roof run out to it and on the other side to the spring seat
     y1, (sx0, sx1) = PAWL["lug_y"][1], SOL["wall"]
     part += _xz(R(sx0, sx1, FZ + 43.0, FZ + 68.0), FO_Y + 8.5, y1 - FO_Y - 8.5)
@@ -596,11 +614,14 @@ def _hand_body():
     part -= _sol_x(SOL["bush"][0] - 0.4, sx0 - 1, sx1 + 1)                # 3/8-32 UNEF: tap drill 8.7
     part -= _sol_x(2.6, SOL["seat"] - 0.5, SOL["seat"] + 3.0)             # spring pocket
     part -= _clip("x", (FY, WZ), GX0)
-    part -= _axr("x", 30.0, 46.5, XE - 0.5, GX0 + 1.0, (FY, WZ))          # the deviation cup's band (r .. 45) and its bearing
+    # the deviation's encoder ring, readhead and cup (band r .. 45) turn here, all round the hub (2026-12-23: from the
+    # back plate's face, was from the cup only: the sleeve stood in the encoder ring)
+    part -= _axr("x", ENC_HUB, 46.5, HB[1], GX0 + 1.0, (FY, WZ))
     # (2026-12-02) under the band the finger sleeve's top was left a 0.1-0.3 mm ridge between that cut and the finger
     # body's room: the sleeve is cleared there (the ring plate, y FO_Y - 6 .., keeps its bar)
-    part -= _axr("x", 30.0, 49.0, XE - 0.5, GX0 + 1.0, (FY, WZ)) & _ycyl(47.5, FO_Y - 45, FO_Y - 6, 0, FZ)
-    part -= _pin_slots("x", (FY, WZ), HUBX[0] - 1, HUBX[1] + 1, HUBX[0] - 1, HUBX[0] + 5.0)
+    part -= _axr("x", 30.0, 49.0, XE - 0.5, GX0 + 1.0, (FY, WZ)) & _ycyl(47.5, yp - 27, yp - 6, 0, FZ)
+    # (2026-12-23) the heads' pockets go out through the back plate: it had closed the pins' way in
+    part -= about_deviation(TDEV) * _pin_slots("x", (FY, WZ), HUBX[0] - 1, HUBX[1] + 1, HB[0] - 1, HUBX[0] + 5.0)
     from real import encoders as EN
     part -= EN.ring_holes(*EN.WDEV, phase=0.0)                           # (2026-12-03) clocked half a pitch: one M2.5
     # sat 0.55 mm off the ring plate's step at y 195; now straight down and every 45 deg
@@ -612,7 +633,10 @@ def _hand_body():
     # (2026-12-03, fix 9) the sleeve's ends made radial (square corners, no knife edges): left, the box cut's x -22
     # face met the r 47 outside at 62 deg -> cleared 90 .. 122.9 deg (the ray through its inner corner); right, the
     # deviation cup's clearance left a slot with 38 / 57 deg edges -> the arc 25 .. 48 deg cleared where it runs
-    part -= _fwedge(90.0, 122.9, FO_Y - 45.0, FO_Y - 6.0) + _fwedge(25.0, 48.0, 169.5, FO_Y - 6.0)
+    part -= _fwedge(90.0, 122.9, yp - 27.0, yp - 6.0)
+    part -= (_fwedge(25.0, 48.0, yp - 27.0, FO_Y - 6.0) + _xz(R(HB[1], 60, FZ + 27, FZ + 45), yp - 27.0, FM + 15.0)
+             - _ycyl(XB[1], yp - 6.0, FO_Y - 5.0, 0, FZ))
+    part -= _fwedge(48.0, 60.0, yp - 27.0, FO_Y + 1.0) & _axr("y", XB[1] - 1, 43.0, yp - 27.0, FO_Y + 1.0, (0, FZ))   # a square lip there
     return part
 
 
@@ -623,79 +647,33 @@ def hand():
     # tooth moment directly into the cheeks, independently of rod/spring force.
     inner0, inner1 = PAWL["inner_lug"]
     inner = _xz(R(-48, -13.5, FZ + 30.0, FZ + 61.0), inner0, inner1 - inner0)
-    inner -= _ycyl(6.0, inner0 - 1, inner1 + 1, *PAWL["pivot"])
     heel_stop = _xz(R(-46, -33.5, FZ + 53.2, FZ + 58.8), inner0, PAWL["lug_y"][1] - inner0)
     part += inner + heel_stop
     # Shorten the cantilever from the latch roof to the wrist back plate.
     # This doubler occupies the outer side of the upper hand web, clear of the gauge node.
     doubler = _xz(R(-48, 27, FZ + 49.5, FZ + 66), FO_Y - 6, 20)
     part += bd.fillet(doubler.edges(), 2.0)
-    part += finger_support()
+    # The pin's bore last, through whatever was added round it, from the ring plate's face out.
+    part -= _ycyl(6.0, FO_Y, PAWL["lug_y"][1] + 1, *PAWL["pivot"])
+    part -= _ycyl(XB[1] + 0.3, FO_Y, PAWL["lug_y"][1] + 1, 0, FZ)         # the finger bearing goes in past both cheeks
+    part -= _ycyl(1.65, PAWL["lug_y"][0] - 1, PAWL["lug_y"][1] + 1, *PIN_SCREW)
     return part
 
 
-def _finger_ring(ri, ro, y0, y1):
-    return _ycyl(ro, y0, y1, 0, FZ) - _ycyl(ri, y0-1, y1+1, 0, FZ)
-
-
 @cache
-def finger_support():
-    """Fixed bearing housing and return struts; machined as part of the hand."""
-    face = FO_Y
-    bearing_housing = _finger_ring(34, 40, face+40, face+95)
-    bearing_housing += _finger_ring(31, 34.5, face+61, face+75)
-    # Struts pass above the sweep of the shoe and outside the Ø68 ratchet.
-    for x0,x1 in ((-45,-34),(31,43)):
-        strut = _xz(R(x0,x1,FZ+18,FZ+39),face-6,57)
-        strut -= _ycyl(11,face+13.5,face+40,*PAWL["pivot"])
-        end = _xz(hull(R(x0,x1,FZ+18,FZ+39), C((x0+x1)*.37,FZ+16,5)),face+40,14)
-        bearing_housing += strut + end
-    # The original motor mounting face moves 16 mm inboard for the Oldham drive.
-    plate = _finger_ring(28,43,face-22,face-16)
-    for i in range(8):
-        x,z=_pol(34,45*i+22.5,FZ)
-        plate -= _ycyl(1.7,face-23,face-15,x,z)
-    return bearing_housing + plate
-
-
 def finger_drive_parts():
-    """Stationary bearing envelopes, rotating Oldham stack and spindle locknut."""
-    f=FO_Y
-    # 16 mm open between output and hook. The independent sliders transmit torque.
-    drive = _ycyl(25,f-16,f-12,0,FZ)
-    driven = _ycyl(25,f-4,f,0,FZ)
-    for i in range(3):
-        x,z=_pol(15,120*i,FZ)
-        drive -= _ycyl(2.25,f-17,f-11,x,z)
-        driven -= _ycyl(2.25,f-5,f+1,x,z)
-        x,z=_pol(14.25,120*i+60,FZ)
-        drive -= _ycyl(2,f-17,f-11,x,z)
-        driven -= _ycyl(2,f-5,f+1,x,z)
-    # Recess screw heads below the sliding faces.
-    for i in range(3):
-        x,z=_pol(15,120*i,FZ)
-        drive -= _ycyl(4,f-14.6,f-11,x,z)
-        driven -= _ycyl(4,f-5,f-1.4,x,z)
-    disk=_ycyl(23.5,f-10,f-6,0,FZ)
-    # Orthogonal tongues and open-ended slots leave ±0.6 mm radial travel.
-    for positive,hub in ((False,drive),(True,driven)):
-        angle=30 if not positive else 120
-        y0,y1=(f-13.8,f-10) if not positive else (f-6,f-2.2)
-        blade=_xz(R(-21.4,21.4,FZ-2.5,FZ+2.5),y0,y1-y0)
-        blade=about_finger(angle)*blade
-        disk+=blade
-        slot=_xz(R(-22,22,FZ-2.55,FZ+2.55),y0-.2,y1-y0+.4)
-        if positive:driven-=about_finger(angle)*slot
-        else:drive-=about_finger(angle)*slot
-    bearing1=_finger_ring(20,34,f+42,f+61)
-    bearing2=_finger_ring(20,34,f+75,f+94)
-    nut=_finger_ring(19,25,f+94,f+100)
-    for angle in (0,90,180,270):
-        notch=_xz(R(22,27,FZ-2,FZ+2),f+93,8)
-        nut-=about_finger(angle)*notch
-    return {"finger bearing proximal":(7,bearing1), "finger bearing distal":(7,bearing2),
-            "finger Oldham motor hub":(8,drive),"finger Oldham hook hub":(8,driven),
-            "finger Oldham slider":(8,disk),"finger spindle nut":(8,nut)}
+    """{name: (frame, solid)}: the finger's RB5013 (its outer ring under a spiral ring in the hand), the steel disc that
+    clamps the inner ring to the hook's shoulder (3 x M4 from outboard) and the torque pins (shoulder 5 x 16, M4).
+    Put together from outboard: drive, disc, bearing and its ring, hook, 3 x M4, 3 pins."""
+    disc = _ycyl(FCL[0], FO_Y + FBR[0] - FCL[1], FO_Y + FBR[0], 0, FZ)
+    pins = None
+    for a, b in zip(FPIN, FCL[3]):
+        c = _pol(15.0, a, FZ)
+        disc -= _ycyl(3.2, FO_Y - 40, FO_Y, *c) + _ycyl(1.65, FO_Y - 40, FO_Y, *_pol(FCL[2], b, FZ))
+        q = _ycyl(2.5, FO_Y - FM, FO_Y - FM + 16, *c) + _ycyl(4.5, FO_Y - FM + 16, FO_Y - FM + 19.5, *c)
+        pins = q if pins is None else pins + q
+    return {"finger bearing RB5013": (7, _axr("y", XB[0], XB[1], FO_Y + FBR[0], FO_Y + FBR[1], (0, FZ))),
+            "finger clamp disc": (8, disc), "finger torque pins": (8, pins)}
 
 
 def _fwedge(a0, a1, y0, y1, r=60.0):
@@ -708,7 +686,6 @@ def _fwedge(a0, a1, y0, y1, r=60.0):
 def hook():
     """the hook on the finger output: web, palm (back 110 under the finger axis) and lip toward -x"""
     y0 = FO_Y + 2.0                                                       # web y 221 .. 233, 2 mm off the hand's ring plate
-    boss = _ycyl(26.0, FO_Y, y0 + 1, 0, FZ)
     web = _xz(hull(C(0, FZ, 30), R(-HOOK_T / 2, HOOK_T / 2 - 4, FZ - 60, FZ - 46)), y0, 12)   # neck flush with the 8 mm palm   # narrow neck: it swings past the hand at -90
     z_top = FZ - 49.0                                                     # palm starts under the hand's sleeve (r 47)
     # Keep the rung seat and the inner wall fixed. Add stock to the unloaded sides.
@@ -721,18 +698,15 @@ def hook():
                          (inside, z_top), (inside, seat), (tip, seat), align=None)
     shoe = _xz(outline, FY - HOOK_W / 2, HOOK_W)
     shoe = bd.fillet(shoe.edges(), 2.0)
-    part = boss + bd.fillet(web.edges(), 2.0) + shoe
-    # The integral shaft takes radial and moment loads directly to the paired
-    # external bearings. Neck Ø30 clears the ratchet at every indexed angle.
-    part += _ycyl(15, FO_Y+13, FO_Y+40,0,FZ)
-    part += _ycyl(25, FO_Y+39.5, FO_Y+42,0,FZ)
-    part += _ycyl(20, FO_Y+42, FO_Y+94,0,FZ)
-    part += _ycyl(19, FO_Y+94, FO_Y+100,0,FZ)
-    part -= _ycyl(11, FO_Y+15, FO_Y+101,0,FZ)
-    for i in range(3):                                                    # the finger output (vendor STEP): 3 x M4 on 30
-        a = math.radians(120 * i)                                         # and 3 x 4 dowels on 28.5 between them
-        part -= _ycyl(2.25, FO_Y - 1, y0 + 13, 15 * math.cos(a), FZ + 15 * math.sin(a))
-        part -= _ycyl(2.0, FO_Y - 1, FO_Y + 6, 14.25 * math.cos(a + math.pi / 3), FZ + 14.25 * math.sin(a + math.pi / 3))
+    part = bd.fillet(web.edges(), 2.0) + shoe
+    # The hub in the finger's RB5013: its shoulder on the inner ring, the clamp disc behind it. The drive turns it by
+    # three shoulder screws in radial slots with 0.1 mm of float each way, so no load reaches the drive's own bearing.
+    part += _ycyl(28.0, FO_Y + FBR[1], y0 + 1, 0, FZ) + _ycyl(XB[0], FO_Y + FBR[0] + 0.1, FO_Y + FBR[1] + 1, 0, FZ)
+    for a, b in zip(FPIN, FCL[3]):
+        slot = bd.Pos(15.0, FO_Y + FBR[0] + 6, FZ) * bd.Box(5.6, 14, 5.2)
+        part -= about_finger(-a) * slot + _ycyl(5.0, FO_Y - FM + 16, y0 + 13, *_pol(15.0, a, FZ))
+        c = _pol(FCL[2], b, FZ)                                           # 3 x M4 x 25 into the disc
+        part -= _ycyl(2.25, FO_Y - 40, y0 + 13, *c) + _ycyl(3.75, FO_Y - 5, y0 + 13, *c)
     part -= ratchet_keys(clearance=True)
     # Blind M4 x 0.7 tap drills and a 4 mm dowel bore from the ratchet seating face.
     for x, z in ratchet_screw_centres():
@@ -769,6 +743,9 @@ SOL = dict(y=(PAWL["y"][0] + PAWL["y"][1]) / 2, z=FZ + 52.0, wall=(-56.1, -49.6)
 SPRING = dict(outer=2.39, inner=2.03, free=12.7, rate=0.233, start=-24.03)
 
 
+PIN_SCREW = (PAWL["pivot"][0] - 7.4, PAWL["pivot"][1] + 7.4)   # M4 beside the pawl pin, on the lug's unloaded side
+
+
 def _pol(r, a, z0=0.0):
     return (r * math.cos(math.radians(a)), z0 + r * math.sin(math.radians(a)))
 
@@ -784,7 +761,7 @@ def ratchet_keys(clearance=False):
     depth = 7.7 if clearance else 7.5
     slots = []
     for angle in (92.0, 123.0):
-        profile = hull(C(*_pol(21.5, angle, FZ), radius), C(*_pol(27.0, angle, FZ), radius))
+        profile = hull(C(*_pol(20.5, angle, FZ), radius), C(*_pol(26.0, angle, FZ), radius))
         slots.append(_xz(profile, seat - depth, depth + 0.2))
     return slots[0] + slots[1]
 
@@ -855,21 +832,12 @@ def finger_latch(lift=0.0):
     for lo, hi in ((y0, SOL["y"] - 3), (SOL["y"] + 3, y1)):
         pawl += _xz(boss, lo, hi - lo)
     pawl -= _ycyl(6.0, y0 - 1, y1 + 1, px, pz)
-    # Head inboard, Ø1.6 split pin through the outboard end. The bore is outside the lug.
+    # (2026-12-23) a plain pin put in from outboard (inboard the ring plate closes the bore: it stops the pin there),
+    # held by an M4 x 8 button head and a 12 x 1 washer lapping its end. M4 in the end to draw it out.
     lug_end = PAWL["lug_y"][1]
-    head = PAWL["inner_lug"][0] - 0.25
-    pin = _ycyl(6.0, head, lug_end + 4, px, pz) + _ycyl(9.0, head - 2.0, head, px, pz)
-    cross_y = lug_end + 1.5
-    pin -= _xcyl(.90, px - 7, px + 7, cross_y, pz)
-    # Nominal inserted Ø1.6 split pin, eye and separated tails outside the shaft.
-    retainer = _xcyl(.75, px - 7, px + 7, cross_y, pz)
-    eye = _ycyl(1.9, cross_y - .38, cross_y + .38, px - 8, pz)
-    eye -= _ycyl(1.15, cross_y - 1, cross_y + 1, px - 8, pz)
-    retainer += eye
-    for side in (-1, 1):
-        p = bd.Vector(px + 6.6, cross_y, pz + side*.25)
-        d = bd.Vector(3, 0, side*2.7)
-        retainer += bd.Solid.make_cylinder(.36, d.length, bd.Plane(origin=p, z_dir=d))
+    pin = _ycyl(6.0, FO_Y + 0.3, lug_end - 0.2, px, pz) - _ycyl(1.65, lug_end - 9, lug_end, px, pz)
+    retainer = (_ycyl(6.0, lug_end, lug_end + 1.0, *PIN_SCREW) + _ycyl(3.8, lug_end + 1.0, lug_end + 3.2, *PIN_SCREW)
+                + _ycyl(1.64, lug_end - 7.0, lug_end + 1.0, *PIN_SCREW))
     x0, (br, bl), (rr, ro) = SOL["wall"][0] - SOL["stand_off"], SOL["body"], SOL["rod"]
     tip = x0 + SOL["bush"][1] + ro - SOL["gap"]                           # engaged: the rod on the pawl, plunger open
     start = SPRING["start"]

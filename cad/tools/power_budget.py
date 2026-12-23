@@ -27,8 +27,8 @@ LOSS_AT_RATED = {'X15-450': 110.0, 'EC-A13720': 110.0, 'EC-A10020-24': 90.0,   #
 # 0.75 is an assumed effective torque transfer factor; verify at standstill.
 AK80_TRANSFER = 0.75
 KM_KNOWN = {'AKE90-8': 0.67372 * 8, 'AK80-64': 0.29 * 64 * AK80_TRANSFER}
-# Assumed simultaneous inputs, except GX12 coil (8 W nominal).
-AUX_12V_W = 40 + 3 * 9 + 2 + 2 * 1.1 + 2 * 2 + 8
+# Assumed simultaneous inputs.
+AUX_12V_W = 40 + 3 * 9 + 2 + 2 * 1.1 + 2 * 2
 ELECTRONICS_W = AUX_12V_W / 0.88 + 6 * 2 + 29 * 2.5
 PACK = dict(S=12, P=4, cell_Ah=5.0, cell_A=60.0)  # cell_A: Molicel P50B class; 25 for Samsung 50S
 CHOPPER_V = 51.0         # the power board's brake chopper holds regen under this (V)

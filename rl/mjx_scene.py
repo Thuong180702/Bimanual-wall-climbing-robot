@@ -150,13 +150,17 @@ MOTOR_RODS = 24          # rods round the finger motor, 15 deg apart: 0.24 mm de
 # rods on the motors (exact round the side, but a rung lying on a motor's flat face
 # sinks up to 7 mm before it meets a rod end, and these faces turn to the wall).
 ARM = ('shoulder', 'upper_arm', 'humerus_rot', 'fore_arm', 'forearm_rot', 'wrist')
+# ...and the real robot's hand: its housing (RB5013 sleeve, 2026-12-23) stands up to 122 mm from the finger
+# motor's axis, and rods at the motor's 40 mm let a row through it (8.4 % of a row's states on the full robot
+# alone). Fitted capsules (rl.mjx_fit) in the rods' place
+ARM += ('wrist_dev',) * (ROBOT == 'real')
 ARM_Q = 75               # percentile of a part's points' distance from its axis: the radius
 # (and every `<link>:arm<i>` capsule `_round` fits to the arm: how many a link gets is
 # how many parts scene.xml gives it, so `build` takes those names from the fit)
 RUNG = [f'{b}:rod{i}' for b in ('base_link', 'torso_upper') for i in range(4)] + [
     n % sd for sd in SIDES for n in (
         [f'hook_%s:{t}_e{k}' for t in ('shank', 'lip') for k in range(2 * HOOK_COMB + 4)]
-        + [f'wrist_dev_%s:rod{i}' for i in range(MOTOR_RODS)])]
+        + [f'wrist_dev_%s:rod{i}' for i in range(MOTOR_RODS) if 'wrist_dev' not in ARM])]
 # one hand against the other: the hooks' own boxes (box-box is exact in MJX), and the
 # motor cylinder of each of the three links above a hook against each of the other
 # hand's -- what the full robot's hands meet with (measured: motor on motor, and
@@ -177,6 +181,17 @@ LEG_MIN = 0.15           # m: a leg geom's bounding radius under which it gets n
                          # 14 mm apart at the hang and 146 states were over, not 108
 LEG_SELF = [('hip_yaw', 'hip_yaw'), ('thigh', 'thigh'), ('calf', 'calf'), ('foot', 'foot'), ('calf', 'foot'),
             ('foot', 'calf')]
+# an arm against the robot's own body, on its own side (the real robot's; capsules, rl.mjx_fit.fit_self).
+# (the torso's with the lidar cage's own bars: fitted over, they left the wrist 43 mm in the cage.)
+# Without these its right arm went 70 mm into the pelvis and 43 into the chest for 450 steps of f6r30's
+# first good chain, and the full robot, whose arm stops there, fell (2026-12-22). Of what touches on the
+# full robot under random actions (3589 steps from the first two climbs): the wrist, forearm and humerus
+# on the chest 5.5 %, the forearm roll on its upper arm 3.5, the forearm on the hip and pelvis 1.1. v2's
+# arms meet its body too (7-22 mm deep on its family-6 climbs) and its runs were made without: unchanged
+ARM_SELF = [('torso_upper', a) for a in ('humerus_rot', 'fore_arm', 'forearm_rot', 'wrist', 'wrist_dev')] + [
+    ('base_link', a) for a in ('fore_arm', 'forearm_rot', 'wrist', 'wrist_dev')] + [
+    ('upper_arm', 'forearm_rot'), ('upper_arm', 'wrist')] + [
+    ('hip_yaw', a) for a in ('fore_arm', 'forearm_rot', 'wrist')]
 # sensors the RL task never reads, and jointlimitfrc, which MJX does not have
 DROP_SENSORS = ('lim_', 'imu_quat', 'imu_vel', 'imu_angvel', 'imu_angacc',
                 'imu_linacc', 'torso_pos', 'com_')
@@ -368,7 +383,7 @@ def _round(m, boxes):
         on = np.abs(np.linalg.norm(w, axis=1) - r) < 0.002          # at the motor's radius
         ang = np.arctan2(w @ e2, w @ e1)
         rr = HOOK_EDGE
-        for i in range(MOTOR_RODS):
+        for i in range(MOTOR_RODS if 'wrist_dev' not in ARM else 0):
             t = 2 * np.pi * i / MOTOR_RODS
             d = np.angle(np.exp(1j * (ang - t)))
             mine = on & (np.abs(d) <= np.pi / MOTOR_RODS)
@@ -673,6 +688,12 @@ def build(layout=None, n_rung=N_RUNG, wall2=True):
                 spec.body(body).add_geom(name=f'{body}:legbox{i}', type=mujoco.mjtGeom.mjGEOM_BOX, pos=pos,
                                          quat=quat, size=size, contype=0, conaffinity=0,
                                          friction=[1.0, 0.02, 0.001], rgba=[0.5, 0.6, 0.9, 0.6])
+    own = {k[5:]: v for k, v in _fit().items() if k.startswith('self_')}      # ARM_SELF's
+    for body, rows in own.items():
+        for i, row in enumerate(rows):
+            spec.body(body).add_geom(name=f'{body}:self{i}', type=mujoco.mjtGeom.mjGEOM_CAPSULE,
+                                     fromto=row[:6], size=[row[6], 0, 0], contype=0, conaffinity=0,
+                                     friction=[1.0, 0.02, 0.001], rgba=[0.5, 0.9, 0.6, 0.4])
     sl = slots(layout) if layout else slots(dict(rungs=[], walls=[
         ('wall_front', np.array([0.5, 0.3, 1.0]), np.array([-1.0, 0, 0]))]))
     rung_names = ([r[0] for r in layout['rungs']] if layout else [])
@@ -716,6 +737,13 @@ def build(layout=None, n_rung=N_RUNG, wall2=True):
             for x in box(f'{a}_L'):
                 for y in box(f'{b}_R'):
                     pair(x, y)
+    if own:
+        cap = lambda link: [n for n in geom if n.startswith((link + ':self', link + ':guard', link + ':legcap'))]
+        for sd in SIDES:
+            for a, b in ARM_SELF:
+                for x in cap(a if a in ('torso_upper', 'base_link') else f'{a}_{sd}'):
+                    for y in cap(f'{b}_{sd}'):
+                        pair(x, y)
     for s in list(spec.sensors):
         if s.name.startswith(DROP_SENSORS):
             spec.delete(s)

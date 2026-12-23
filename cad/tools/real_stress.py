@@ -129,17 +129,35 @@ def cases(design_mass_kg=None):
     # brings the hang and both wrist peaks
     out["gimbal"] = (A.gimbal, ring((0, 0, A.WZ), "y", 20, A.XB[0] + 0.5, A.FB0, A.FB0 + A.XB[2]),
                      [(ring((0, A.FY, A.WZ), "x", A.XB[1] - 0.5, A.XB_CUP, A.GX0 - A.XB[2], A.GX0), (300, 0, -HANG), (170e3, 170e3, 100e3))])
-    # hand: held by the deviation bearing's inner ring (its hub); the finger's housing ring brings the hang (the
-    # hook's 0.93 kN) with the deviation peak (170), the finger peak (72) and a twist of 100 N.m
-    out["hand"] = (A.hand, ring((0, A.FY, A.WZ), "x", 20, A.XB[0] + 0.5, A.GX0 - A.XB[2], A.GX0),
-                   [(ring((0, 0, A.FZ), "y", 30, 41, A.FO_Y - 6.5, A.FO_Y - 4.5), (300, 0, -HANG), (170e3, 72e3, 100e3))])
-    # hook: fixed on the finger output; the rung pulls the throat (on the lip) with the whole hang
-    out["hook"] = (A.hook, ring((0, 0, A.FZ), "y", 0, 26, A.FO_Y - 0.5, A.FO_Y + 1.5),
-                   [(lambda P: (P[:, 2] > A.FZ - A.HOOK_B + A.HOOK_T - 0.5) & (P[:, 2] < A.FZ - A.HOOK_B + A.HOOK_T + 1.5)
-                     & (P[:, 0] < -A.HOOK_T / 2 - 5), (0, 0, HANG), (0, 0, 0))])
-    make, fixed, loads = out["hook"]
-    region, _, moment = loads[0]
-    out["hook one-hand catch"] = (make, fixed, [(region, (0, 0, 3 * weight), moment)])
+    # hand: held by the deviation bearing's inner ring (its hub); the finger's RB5013 cup (2026-12-23) brings the hang
+    # (the hook's 0.93 kN) with the deviation peak (170), the finger peak (72) and a twist of 100 N.m
+    held = ring((0, A.FY, A.WZ), "x", 20, A.XB[0] + 0.5, A.GX0 - A.XB[2], A.GX0)
+    cup = ring((0, 0, A.FZ), "y", A.XB[1] - 0.5, 45, A.FO_Y + A.FBR[0], A.FO_Y + A.FBR[1])
+    out["hand"] = (A.hand, held, [(cup, (300, 0, -HANG), (170e3, 72e3, 100e3))])
+    # hook: held by the finger bearing's inner ring (its hub); the rung pulls the throat (on the lip) with the hang
+    hub = ring((0, 0, A.FZ), "y", 22, A.XB[0] + 0.5, A.FO_Y + A.FBR[0], A.FO_Y + A.FBR[1])
+    throat = (lambda P: (P[:, 2] > A.FZ - A.HOOK_B + A.HOOK_T - 2.1) & (P[:, 2] < A.FZ - A.HOOK_B + A.HOOK_T + 1.5)
+              & (P[:, 0] < -A.HOOK_T / 2 - 5))
+    out["hook"] = (A.hook, hub, [(throat, (0, 0, HANG), (0, 0, 0))])
+    out["hook one-hand catch"] = (A.hook, hub, [(throat, (0, 0, 3 * weight), (0, 0, 0))])
+    # the latch holding 3 g on one hand (docs/design_review/2026-12-05): the rung shallow on the lip (43.4 mm out), one
+    # tooth on the pawl, whose pin loads the two cheeks and whose heel the stop; the finger's bearing the rest
+    n = np.array([.72960717, 0, .68386649])                               # the tooth's face normal
+    tooth, heel = 3 * weight * 43.4 / 32.9 * n, 6708.3 * (3 * weight / 3531.6)
+    pawl_y, (px, pz) = A.FO_Y + 26.5, A.PAWL["pivot"]
+    c = np.array([0, A.FO_Y + sum(A.FBR) / 2, A.FZ])
+    # each cheek bears on the bore's half the pin is pushed into (+x)
+    lug = lambda y: (lambda P, r=ring((px, 0, pz), "y", 5, 7.5, *y): r(P) & (P[:, 0] > px))
+    stop = lambda P: (np.abs(P[:, 0] + 34.5) < 1.6) & (P[:, 2] > A.FZ + 53) & (P[:, 2] < A.FZ + 59) & (np.abs(P[:, 1] - pawl_y) < 13)
+    for finger in (-50, 5):
+        a = np.radians(finger + .25)
+        rung = 3 * weight * np.array([np.sin(a), 0, np.cos(a)])
+        for pad in (-15, 15):
+            m = np.cross([0, A.FY + pad - c[1], 0], rung) - np.cross([0, pawl_y - c[1], 0], tooth)
+            out["hand locked %+d %+d" % (finger, pad)] = (A.hand, held, [
+                (cup, tuple(rung - tooth), tuple(m)), (stop, (-heel, 0, 0), (0, 0, 0)),
+                *[(lug(y), tuple((tooth + [heel, 0, 0]) / 2), (0, 0, 0)) for y in
+                  ((A.FO_Y + 5, A.FO_Y + 13), (A.FO_Y + 39.5, A.FO_Y + 48.5))]])
     return out
 
 

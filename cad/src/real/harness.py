@@ -59,7 +59,7 @@ _XB = A.EY + A.X15_L + 34.0               # outboard of the humerus plate's lip 
 ARM = {
     # chest: the power board's arm feed up to the side plate's rear window (x -78..-14, z 310..345)
     "trunk chest": ("rigid", 0, TRUNK, [(-60, 56, 292), (-60, 68, 312), (-55, 84, 324), (-50, 100, 328)]),
-    "CAN MCU L": ("rigid", 0, 6.0, [(55, 15, 279), (20, 50, 298), (-30, 74, 318), (-48, 86, 325)]),
+    "CAN MCU L": ("rigid", 0, 6.0, [(62, 44, 296), (20, 55, 300), (-30, 74, 318), (-48, 86, 325)]),
     "drop flexion": ("rigid", 0, DROP, [(-55, 80, 322), (-52, 55, 338), (-46, 30, 362)]),
     # over the shoulder: from the window to the upper arm's back plate on the abduction axis (flexion moves it 34 mm
     # off its axis, abduction not at all)

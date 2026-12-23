@@ -742,7 +742,8 @@ def check_real():
     # Revised hook, central anchor beam, finger latch + ratchet; compact power (2026-12-06: the rear power shelf
     # and the pack's fuse panel gone, one distribution board in the chest, a 16 mm E-stop): 120.93 -> 116.09;
     # the anchor beam lowered and rounded into the carry handle: 116.01
-    assert abs(mass - 116.0141) < 0.05, mass
+    # 2026-12-23: the DC-DC brick, its 12 V board and the two MCU boards at their own masses: 115.64
+    assert abs(mass - 115.6437) < 0.05, mass
     acts = [m.actuator(i).name for i in range(m.nu)]
     assert m.nu == 29 and acts[:17] == [v2.actuator(i).name for i in range(17)], acts
     assert acts[17:] == ["act_" + j % s for s in "LR" for j in LEG], acts[17:]

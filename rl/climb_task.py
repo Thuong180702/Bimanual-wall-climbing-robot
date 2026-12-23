@@ -361,6 +361,11 @@ MIN_SEP = 0.12           # m the hooks must keep along the rung. The hooks are 6
                          # and the robot drops, which is what it was doing. 120 mm
                          # is not a guess: the one policy that traversed cleanly
                          # never came closer than 119 mm.
+OPEN_SIDE = ROBOT == 'real'   # a hold needs its rung on the hook's open side. Rungs 2.5 m off the wall leave
+                         # room behind them: a hook there, the back of its web on the rung, read 656 N and its
+                         # finger in the band -- a hold, 46 mm off (rl.plan f3r20, 2026-12-22). A seated rung's
+                         # axis is 22 mm to the open side of the hook's own axis, that one's 22 mm behind it.
+                         # v2's rungs are 60 mm off the wall: no hook fits there, its runs' rule is unchanged
 HOLD_LOAD = 20.0         # N of hook-on-rung CONTACT force before a hand counts as
                          # holding. Measured either side of it: 72-229 N while
                          # holding, 0.0 N free -- so the exact value does not matter.
@@ -412,8 +417,12 @@ K_VEL = 1e-4             # joint velocity penalty -- smoothness
 # ~61 N.m, 215 N) nothing moved them: hanging still was charged 0.021/step of effort
 # and 0.0053 of "fighting", a 60 s idle cost -58 against -10 for a fall, and the
 # incentive test below failed. The numbers in the table above are that 11.1 kg robot.
-K_EFFORT = 5e-5          # per step, per N.m of torque above the idle hang
-K_FIGHT = 5e-5           # per step, per N of internal force (`_internal`: what the
+PER_KG = {'v2': 1.0, 'real': 0.211}[ROBOT]   # both prices are of a robot's own weight, set on v2's 24.50 kg: the
+                         # real robot's 116.01 kg needs 4.7 times the N.m for the same climb. At v2's price its
+                         # correct step-up climb paid 23.2 of effort and returned -5.9 (v2's: 7.7, +6.7): hanging
+                         # still to the timeout beat climbing (2026-12-22). The self-test holds the ratio
+K_EFFORT = 5e-5 * PER_KG   # per step, per N.m of torque above the idle hang
+K_FIGHT = 5e-5 * PER_KG  # per step, per N of internal force (`_internal`: what the
                          # wrists' forces cancel) above the idle hang's
 K_TIME = 0.003           # per step. A whole 1500-step episode costs 4.5 against
                          # SUCCESS_R's 10, so finishing early is worth real points
@@ -1123,11 +1132,14 @@ class ClimbTask:
         # one control step: the 21M policy let go and re-caught in 1-5 steps.
         if not any(c > HOLD_LOAD for c in con):
             self._flight += 1
-        if len(self.legs) and not self._leg_hit:
-            d = self.env.data
-            self._leg_hit = bool(legs.leg_touch(np, self.legs, d.xpos, d.xmat.reshape(-1, 3, 3),
-                                                *self._rungs, *self._walls))
+        self._leg_hit = self._leg_hit or self.leg_hit()
         return any(c > 0.0 for c in con)
+
+    def leg_hit(self):
+        """is a leg on a wall or a rung now (rl.legs)? never, on a robot without legs"""
+        d = self.env.data
+        return len(self.legs) > 0 and bool(legs.leg_touch(np, self.legs, d.xpos, d.xmat.reshape(-1, 3, 3),
+                                                          *self._rungs, *self._walls))
 
     def _gripping(self, side):
         """is the finger in the band that actually holds?
@@ -1161,7 +1173,9 @@ class ClimbTask:
         for s in 'LR':
             load, on = self._contact(s)
             p = self._throat_true(s)
+            x = self.env.data.xmat[self.env.hook[s]].reshape(3, 3)[:, 0]
             seat = any(abs(float((p - c) @ a)) <= h - SEAT_IN + SEAT_TOL
+                       and (not OPEN_SIDE or float((c + float((p - c) @ a) * a - p) @ x) + THROAT_PT[0] > 0.0)
                        for c, a, h in (self.segs[r] for r in on))
             out.append(load > HOLD_LOAD and self._gripping(s) and seat)
         return np.array(out)
@@ -1489,21 +1503,21 @@ def ft_check():
     """the real robot's fused hand sensors (FT_FUSED), noise off, hanging 2 s: the gauges' in-plane
     force is the site's own; the rest, solved from the joint torques, is off by the arm's dynamics
     (M qacc, which the solve leaves out) -- the hang chatters at the hooks (the contact force
-    swings 460-850 N step to step, arm joints up to 100 rad/s^2), so one step reads up to 88 N
-    off (120.93 kg, 2026-12-05). Judged on the median over the second second, ~30 N / 2 N.m,
-    where a sign or frame slip would be hundreds every step"""
+    swings 460-850 N step to step, arm joints up to 100 rad/s^2), so one step reads up to 104 N /
+    7 N.m off. The chatter averages out, a sign or frame slip does not: judged on the signed mean
+    over 4 s (2026-12-23; the median of 25 steps it was read 2.1 or 3.3 N.m on the same sensor)"""
     t = ClimbTask(1, noise=False)
     t.reset()
     df, dt = [], []
-    for k in range(50):
+    for k in range(125):
         t.step(np.zeros(NU))
-        df.append(np.abs(t.sen['f'] - t.true['f']))
-        dt.append(np.abs(t.sen['t'] - t.true['t']))
+        df.append(t.sen['f'] - t.true['f'])
+        dt.append(t.sen['t'] - t.true['t'])
     df, dt = np.array(df[25:]), np.array(dt[25:])
-    mf, mt = np.median(df, 0).max(), np.median(dt, 0).max()
-    assert df[:, :, [0, 2]].max() < 1e-9 and mf < 40.0 and mt < 3.0, (np.median(df, 0), np.median(dt, 0))
-    print(f"fused hand sensing: gauges exact, joint-torque part off {mf:.0f} N / {mt:.1f} N.m (median, "
-          f"the 2nd s of the hang; one step up to {df.max():.0f} N / {dt.max():.1f} N.m)")
+    mf, mt = np.abs(df.mean(0)).max(), np.abs(dt.mean(0)).max()
+    assert np.abs(df[:, :, [0, 2]]).max() < 1e-9 and mf < 20.0 and mt < 2.0, (df.mean(0), dt.mean(0))
+    print(f"fused hand sensing: gauges exact, joint-torque part off {mf:.0f} N / {mt:.1f} N.m on average over "
+          f"4 s of the hang (one step up to {np.abs(df).max():.0f} N / {np.abs(dt).max():.1f} N.m)")
 
 
 def main():
@@ -1797,6 +1811,15 @@ def main():
         seat[cut] = (load, ok)
     print(f"seat test: a hook 20 mm past its last full seat, {seat[-0.020][0]:.0f} N on the rung, "
           f"is not holding; 4 mm inside it, {seat[0.004][0]:.0f} N, is")
+    assert abs(PER_KG * t.weight / (24.498 * 9.81) - 1.0) < 0.03, (
+        f"effort and fight are priced for another weight: PER_KG {PER_KG}, {t.weight:.0f} N")
+    if OPEN_SIDE:                       # the same load with the rung 45 mm the other way: behind the web
+        ts.reset()
+        assert ts._holding()[0]
+        x = ts.env.data.xmat[ts.env.hook['L']].reshape(3, 3)[:, 0]
+        ts.segs = {k: (c - 0.045 * x, a, h) for k, (c, a, h) in ts.segs.items()}
+        assert not ts._holding()[0], "a rung behind the hook's web counts as held"
+        print("open-side test: a loaded hook with its rung behind the web is not holding")
     # squeezing as hard as possible must STAY in the band, loaded and swinging: the
     # stop is at the band's edge, not at the cliff. Random actions on every other
     # joint swing the body; only the fingers are held shut.

@@ -9,7 +9,7 @@ output-side rings (10 x M4 on 116.5), a bottom plate on the waist flange with th
 holds the waist bearing's outer ring, a top plate over the shoulder actuators, a front plate
 carrying two lidars, a full-height back plate that docks the battery. Inside, on the bottom
 plate: Jetson Orin NX + carrier, the MTi-630 IMU on the centre line, the two STM32H723 motor
-controllers (MCU L: the left arm and leg, MCU R: the right ones and the waist; 3 FDCAN each), the DC-DC;
+controllers (MCU L: the left arm and leg, MCU R: the right ones and the waist; 3 FDCAN each) over the 12 V board and its DC-DC brick;
 over the Jetson the Ethernet switch (Jetson, 3 Airy, 2 MCUs); the brake resistor bolted flat on
 the bottom plate (the frame its heat sink); the push-and-hold power button and a 16 mm red E-stop
 through the back plate. Over the boards, one power distribution board (2026-12-05, replaces the
@@ -130,9 +130,13 @@ def bay():
     z = ZB1
     return {"Jetson Orin NX + carrier": ((-30.0, -42.0, z + 20), (100.0, 80.0, 40.0), 0.35),
             "IMU MTi-630": ((0.0, 25.0, z + 12), (57.0, 42.0, 24.0), 0.06),
-            "MCU R STM32H723 (right arm + leg, waist)": ((55.0, -52.0, z + 8), (40.0, 50.0, 15.0), 0.05),
-            "MCU L STM32H723 (left arm + leg)": ((55.0, 1.0, z + 8), (40.0, 50.0, 15.0), 0.05),
-            "DC-DC 48 V": ((58.0, 50.0, z + 7), (58.4, 36.8, 12.7), 0.44),
+            # (2026-12-23) one stack on the solid middle of the floor (the three boxes stood over its open windows, the
+            # brick with nothing to cool it): the DC-DC brick's base plate on the floor, 0.5 mm pad between, the 12 V
+            # board on its pins (electrical/onboard/aux12), the two 40 x 32 MCU boards end to end 18 mm over that
+            "DC-DC CQB100W-48S12-C": ((*BRICK, z + 0.5 + 6.35), (36.8, 57.9, 12.7), 0.066),
+            "DC-DC 12 V board": ((58.0, 0.0, z + 13.2 + 7.0), (56.0, 80.0, 14.0), 0.04),
+            "MCU R STM32H723 (right arm + leg, waist)": ((58.0, -20.0, z + 33.5), (32.0, 40.0, 8.0), 0.02),
+            "MCU L STM32H723 (left arm + leg)": ((58.0, 20.0, z + 33.5), (32.0, 40.0, 8.0), 0.02),
             **POWER_LAYOUT,
             # (2026-12-02) two BotBlox GigaBlox (5-port gigabit boards, 45 x 45 x 16, 5.1-60 V) side by side and linked:
             # 8 ports free (Jetson, 3 Airy, 2 MCUs, 2 spare), on standoffs over the Jetson
@@ -151,6 +155,10 @@ def bay():
 
 
 PACK_KEEPER = "power pack keeper"
+BRICK = (49.9, 0.0)             # the DC-DC brick's centre on the chest floor, long axis along y
+# M3 tapped through the floor: the brick's four screws (M3 x 20 from the 12 V board down through the brick), then two
+# 13 mm standoffs under the board's front edge (aux12/make_aux12.py SCREWS, H7, H8: x = 30 + board x, y = 40 - board y)
+BOARD_HOLES = [(BRICK[0] + sx * 13.1, sy * 23.6) for sx in (-1, 1) for sy in (-1, 1)] + [(82.3, 6.8), (82.3, -16.0)]
 
 
 def _pack_mounts():
@@ -274,7 +282,7 @@ def side_frame(sg):
     # (2026-12-01 machinability) the 2 mm round on the outer face's edges only: on the inner face the rims run on
     # flush, and a round there left a groove along every rim no tool reaches
     f = bd.fillet(f.edges().filter_by(lambda e: abs(e.center().Y - sg * (SY + PT)) < 0.1), 2)
-    rims = _rim(R(-XD, XD, ZB1, ZB1 + FOOT[1]), sg, FOOT[0])
+    rims = _rim(R(-XI, XI, ZB1, ZB1 + FOOT[1]), sg, FOOT[0])                 # between the front and back plates
     rims += _rim(R(XI - RIM[1], XI, ZB1 + FOOT[1], ZBOX), sg, RIM[0])
     rims += _rim(R(-XI, -XI + RIM[1], ZRB, ZT1), sg, RIM[0])
     rims += _rim(R(-XI, -40, ZT1 - 12, ZT1), sg, RIM[0])
@@ -339,6 +347,8 @@ def _frame_parts():
             bottom -= bd.Pos(x, sg * SY, zc) * bd.Cylinder(2.75, 12)
         for x in FOOT_PIN:
             bottom -= bd.Pos(x, sg * SY, zc) * bd.Cylinder(2.0, 12)
+    for x, y in BOARD_HOLES:                         # M3 (2.5 tap drill)
+        bottom -= bd.Pos(x, y, ZBP + 3) * bd.Cylinder(1.25, 8)
     P["bottom plate"] = bottom
     top = bd.Pos((-XD + 70) / 2, 0, ZT1 + 2.5) * bd.Box(70 + XD, 2 * (SY + PT), 5)
     for sg in (1, -1):

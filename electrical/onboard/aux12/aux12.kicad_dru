@@ -1,0 +1,3 @@
+(version 1)
+# the Wuerth spacer's solder ring reaches its own hole (their footprint)
+(rule "spacer ring" (constraint hole_clearance (min 0mm)) (condition "A.memberOfFootprint('H?') && B.memberOfFootprint('H?')"))

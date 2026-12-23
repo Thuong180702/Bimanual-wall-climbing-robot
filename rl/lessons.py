@@ -54,7 +54,7 @@ WALL_SIDE = (f'    <geom name="wall_side"  type="box" material="wall" pos="{SIDE
 # free hang measured (26 mm of sway over 3 s, against 44 mm at -6.4 and 260 unpitched).
 # The real robot (urdf/real, 116.09 kg: the compact power layout of 2026-12-06, no rear shelf) hangs
 # its centre of mass 12.95 deg behind the rung; pitched -12.9 deg it sways 1.1 mm in 3 s (1.3 at
-# -12.95, 2.3 at -12.85, 24 at the 120.93 kg layout's -13.6).
+# -12.95, 2.3 at -12.85, 24 at the 120.93 kg layout's -13.6).  At 115.64 kg (2026-12-23) still the stillest: 1.1.
 FREE_PITCH = np.radians({'v2': -7.5, 'real': -12.9}[ROBOT])
 START_RUNG = np.array([0.44, 0.0, 1.00])     # the start rung's axis passes through here, along y
 

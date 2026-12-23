@@ -118,6 +118,13 @@ def housing(kit, origin, n, c, z_end, wall=3.0, gap=0.5, room_end=None):
         for a in (-20.0, 20.0):
             cut += bd.Rot(0, 0, a) * _sector(47.5, 63.1, 1.9, 3.2, 15.0)
         cut += _sector(47.5, 57.9, 1.9, 3.2, 66.0)
+        # (2026-12-23) the readhead (r 48 .. 62.5) goes in from the ring's side: down 7 mm inboard, where the lip
+        # (r 58 ..) leaves it room, then out under the lip; 1.5 mm past it at the back for the floor's R3
+        z1r = room_end or z1 + 0.4
+        cut += _sector(r0 - 0.5, r1 + 1.5, k["mount"], z1r, arc + 4.0)
+        for d in (3.5, 7.0):
+            s = bd.Pos(-d, 0, 0) * _sector(r0 - 0.5, r1 + 0.5, gap, z1r, arc + 4.0)
+            cut += s - _ann(57.9, r1 + 9, gap - 1, k["mount"])
     if kit == "MB080":
         for a in (-30.0, 30.0):
             cut += bd.Rot(0, 0, a) * _sector(31.7, 45.5, 1.9, 3.2, 23.0)

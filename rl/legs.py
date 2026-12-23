@@ -160,8 +160,9 @@ def _self_test():
     print("legs test: wall and rung touch within 2 mm of where they are; far is clear")
 
     # the robot with legs (ROBOT=real): both thighs swung from the stowed hang to -90 deg on
-    # lesson 1, numpy and jax.numpy (rl.mjx_task's) agree at every pose, and the sweep crosses
-    # from clear to touching
+    # lesson 1, its front wall brought to 0.24 m behind the start rung (its own stands out of the
+    # legs' reach, rl.lessons.FACE; climb_task's leg test does the same), numpy and jax.numpy
+    # (rl.mjx_task's) agree at every pose, and the sweep crosses from clear to touching
     from . import ROBOT
     if ROBOT != 'real':
         return
@@ -175,6 +176,7 @@ def _self_test():
     rig = LegRig(m)
     rungs = [g for g in range(m.ngeom) if m.geom(g).name.startswith('rung_')]
     walls = [np.array(x) for x in zip(*[f[1:] for f in wall_faces(m)])]
+    walls[0][0, 0] = m.geom_pos[rungs[0], 0] + 0.24
     out = []
     for q in np.radians(np.linspace(30.0, -90.0, 61)):
         for sd in 'LR':

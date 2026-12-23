@@ -400,13 +400,13 @@ def _terms(i):
                 sep=-ct.K_SEP * i['sep_err'], effort=-ct.K_EFFORT * i['effort'], fight=-ct.K_FIGHT * i['fight'])
 
 
-def replay(lay, path, book=None):
-    """a found climb (its setpoints) through ClimbTask.step on the simplified robot, on its
+def replay(lay, path, book=None, robot='simp'):
+    """a found climb (its setpoints) through ClimbTask.step on the simplified robot (or 'full'), on its
     wall -> (states, success step, live potential's hill). `book`: a dict that takes each reward
     term's sum (`_terms`) and the whole return"""
     from .climb_task import ClimbTask, ACT_SCALE
     from .mjx_scene import c_scene
-    xml, spec = c_scene(dict(lay, timeout=90.0))
+    xml, spec = c_scene(dict(lay, timeout=90.0), robot)
     try:
         t = ClimbTask(spec=spec, xml=xml, visual=False)
         t.rng = np.random.default_rng(0)
@@ -559,7 +559,9 @@ def build():
 
 
 def check(z):
-    from .climb_task import ACT_SCALE
+    from .climb_task import ACT_SCALE, JOINTS
+    # not the legs: their interlock (urdf/leg_guard.py) rewrites their setpoints as they swing
+    own = [k for k, j in enumerate(JOINTS) if not j.startswith(('hip_', 'knee_', 'ankle_'))]
     assert z['qpos'].shape[0] == z['start'].shape[0] == z['action'].shape[0] and np.isfinite(z['qpos']).all()
     assert (np.diff(z['start']) >= 0).all() and np.bincount(z['start']).max() == EVERY
     assert (z['start_climb'][z['start']] == z['climb']).all(), "a start spans two climbs"
@@ -567,7 +569,7 @@ def check(z):
     assert (np.bincount(z['start'], weights=z['startable']) > 0).mean() > 0.9, "most starts have no row to begin from"
     for c in np.nonzero(z['climb_found'])[0]:                     # a found climb's action is
         j = np.nonzero(z['climb'] == c)[0]                        # the step to its next row
-        err = np.abs(z['ctrl'][j[1:]] - z['ctrl'][j[:-1]] - ACT_SCALE * z['action'][j[:-1]]).max()
+        err = np.abs(z['ctrl'][j[1:]] - z['ctrl'][j[:-1]] - ACT_SCALE * z['action'][j[:-1]])[:, own].max()
         assert err < 1e-9, f"climb {label(z, c)}: its actions are not its rows' steps ({err:g})"
     assert np.isfinite(z['action']).all() and np.abs(z['action']).max() <= 1.0, "an action outside [-1, 1]"
     if 'dart_row' in z:                # each noisy run: one climb's, step beside step, of a DART family
@@ -596,8 +598,9 @@ def check(z):
     assert frontier(books, z, ok) == {0: int(ok[len(ok) // 2])}, "noise past the cliff holds the frontier"
     books[int(ok[len(ok) // 2])] = [True] * START_WINDOW           # with the cliff passed, it does
     assert frontier(books, z, ok) == {0: int(ok[-3])}
-    from .walls import first_levels                               # what a checkpoint records there
-    rec = window(books, z, {fam(3): first_levels()[fam(3)]})[label(z, 0)]
+    from .walls import last_levels                                # what a checkpoint records there
+    lv = {int(z['climb_family'][0]): last_levels()[int(z['climb_family'][0])]}   # climb 0's own family:
+    rec = window(books, z, lv)[label(z, 0)]                       # a robot's first climb need not be family 3's
     t = round((int(ok[-3]) - int(ok[0])) * EVERY * 0.04, 2)
     assert [t, sum(books[int(ok[-3])]), START_WINDOW] in rec and all(n <= START_WINDOW for *_, n in rec), rec
     # cloned: past the window, the starts not passed (0.6) still are; the passed ones never
@@ -605,7 +608,7 @@ def check(z):
     books = {int(j): [True] * START_WINDOW for j in ok}
     books[int(ok[k])] = [False] * START_WINDOW
     books[int(ok[-1])] = [True] * 12 + [False] * 8
-    cl = set(z['start'][cloned(books, z, {fam(3): first_levels()[fam(3)]})].tolist())
+    cl = set(z['start'][cloned(books, z, lv)].tolist())
     assert int(ok[-1]) in cl and int(ok[k]) in cl and int(ok[0]) not in cl and int(ok[-2]) not in cl, cl
     print("rsi: OK")
 
@@ -616,7 +619,7 @@ def ledger(families=SCOPE):
     share = []
     for f, h, side, nrows, name in REFS:
         path = os.path.join(FIXTURES, name + '.npz')
-        if f not in families or 'ctrl0' not in np.load(path).files:
+        if f not in families or not os.path.exists(path) or 'ctrl0' not in np.load(path).files:
             continue
         b = {}
         replay(ref_wall(f, h, side or 1, nrows), path, b)

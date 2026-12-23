@@ -331,6 +331,8 @@ def open_loop(run_dir, ck, families, episodes, robot, device, jsonl, cond=None):
     for f, h, side, rows, name in rsi.REFS:
         if f not in families:
             continue
+        if not os.path.exists(os.path.join(FIXTURES, name + '.npz')):
+            continue                                         # a climb this robot has none of
         z = np.load(os.path.join(FIXTURES, name + '.npz'))
         found = 'ctrl0' in z.files
         lay = dict(rsi.ref_wall(f, h, side or 1, rows), timeout=90.0)   # as rsi.replay: room to finish

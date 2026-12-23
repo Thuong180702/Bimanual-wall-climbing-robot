@@ -1118,7 +1118,66 @@ def check_ablate():
     print("ablate: OK")
 
 
-CHECKS = dict(task=check_task, physics=check_physics, model=check_model,
+def check_self(seeds=6, steps=100):
+    """the arms against the robot's own body (rl.mjx_scene.ARM_SELF): each robot moves under the same
+    random actions, and at its states the other's shapes say how deep an arm is in the body. The
+    simplified robot's must stop where the full one's hulls are (without those pairs: 70 mm in), and
+    not much before"""
+    import mujoco
+    from . import climb_task as ct
+    from .lessons import LESSONS
+    from .mjx_scene import ARM_SELF, _fit, lesson_layout, c_scene
+    if not any(k.startswith('self_') for k in _fit()):
+        print("self: this robot's arms do not collide with its body (v2)")
+        return
+    lay = dict(lesson_layout(1), timeout=60.0, goals=np.array(LESSONS[1]['goals'], float))
+    T = {}
+    for r in ('full', 'simp'):
+        path, spec = c_scene(lay, r)
+        T[r] = ct.ClimbTask(1, visual=False, xml=path, spec=spec)
+        os.remove(path)
+    link = lambda b: b[:-2] if b[-2:] in ('_L', '_R') else b
+    want = {tuple(sorted(p)) for p in ARM_SELF}
+
+    def deep(m, d):
+        out = 0.0
+        for c in d.contact[:d.ncon]:
+            a, b = (m.body(m.geom_bodyid[g]).name for g in (c.geom1, c.geom2))
+            other = a[-2:] in ('_L', '_R') and b[-2:] in ('_L', '_R') and a[-1] != b[-1]
+            if tuple(sorted((link(a), link(b)))) in want and not other:
+                out = min(out, c.dist)
+        return -1e3 * out
+    D = {}
+    for mover, judge in (('simp', 'full'), ('full', 'simp')):
+        A, B, own, seen = T[mover], T[judge], [], []
+        for seed in range(seeds):
+            rng = np.random.default_rng(seed)
+            A.rng = np.random.default_rng(seed)
+            A.reset()
+            for k in range(steps):
+                if k % 25 == 0:
+                    bias = rng.uniform(-1.0, 1.0, NU)
+                *_, te, tr, _ = A.step(np.clip(bias + 0.3 * rng.normal(size=NU), -1, 1))
+                m, d = B.env.model, B.env.data
+                d.qpos[:] = A.env.data.qpos
+                mujoco.mj_kinematics(m, d)
+                mujoco.mj_comPos(m, d)
+                mujoco.mj_collision(m, d)
+                own.append(deep(A.env.model, A.env.data))
+                seen.append(deep(m, d))
+                if te or tr:
+                    break
+        own, seen = np.array(own), np.array(seen)
+        D[mover] = seen, own
+        print(f"self: the {mover} robot moving, {len(own)} states: an arm on its body in {(own > 0).sum()}; "
+              f"by the {judge} robot's shapes in {(seen > 0).sum()}, p99 {np.percentile(seen, 99):.0f} max {seen.max():.0f} mm deep")
+    assert (D['simp'][1] > 0).sum() > 15, "too few contacts to judge"
+    assert np.percentile(D['simp'][0], 99) < 20.0, "the simplified robot's arm goes into its body"
+    assert np.percentile(D['full'][0], 99) < 20.0, "the simplified robot's arm stops well short of its body"
+    print("self: OK")
+
+
+CHECKS = dict(self=check_self, task=check_task, physics=check_physics, model=check_model,
               policy=check_policy, contacts=check_contacts, warp=check_warp, dr=check_dr,
               ablate=check_ablate)
 
@@ -1140,6 +1199,11 @@ if __name__ == '__main__':
     which = which or ['task', 'physics', 'model', 'policy']
     if len(which) == 1:
         CHECKS[which[0]](**opts)
+        # JAX's own teardown can wait for its thread pool for ever, the check long done (Warp's,
+        # 2026-12-22): the preflight would sit out its hour
+        sys.stdout.flush()
+        sys.stderr.flush()
+        os._exit(0)
     else:
         # one process each: the task check runs JAX in float64, the others as training does
         for w in which:

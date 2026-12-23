@@ -147,6 +147,7 @@ print("JAX on", jax.devices()[0].device_kind, "| torch on", torch.cuda.get_devic
 EOF
     say "preflight 2/4: the lesson scenes"
     step $PY -m rl.lessons >> "$RUN/preflight.txt" 2>&1 || { say "the lesson scenes failed: $RUN/preflight.txt"; exit 1; }
+    step $PY -m rl.mjx_check self >> "$RUN/preflight.txt" 2>&1 || { say "the arms against the body failed: $RUN/preflight.txt"; exit 1; }
     # Four at once, each its own process. Each is one robot at a time or XLA compiling
     # -- a core apiece, the GPU near idle -- so one after another they were most of the
     # preflight (gpu4's RTX 3090, 2026-10-07: the task and physics checks 23 min, the
@@ -319,7 +320,7 @@ kill $MON 2>/dev/null
 [ "${SCORE:-1}" = 1 ] || { say "SCORE=0: not scoring; carry on with the same name"; pack; exit 0; }
 [ -f "$RUN/best_model.zip" ] || { say "no best checkpoint to score"; pack; exit 1; }
 say "scoring best_ on the full robot, the benchmark both ways round: $EPISODES episodes each, one process each"
-jobs="1 1m 2 2m 3 3m 4 4m 5 5m 6 6m 7 7m 8 8m 9 9m"   # 'm': mirrored, toward the right
+jobs=$($PY -c "from rl.lessons import LESSONS; print(*(f'{k} {k}m' for k in sorted(LESSONS)))")   # this robot's; 'm': mirrored, toward the right
 # One thread each: an episode is one robot in C MuJoCo, and unset, every one of the 18
 # would size numpy's, scipy's and torch's pools for all the cores -- thousands of
 # threads, past what gpu6's box allowed four JAX processes (preflight, 2026-10-09)

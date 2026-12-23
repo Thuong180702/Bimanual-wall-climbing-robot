@@ -828,7 +828,7 @@ class Checkpoint(BaseCallback):
             k, r = self.cur.rate(f)
             rates.append(f"{f}:{'  -' if f not in self.cur.active else ' ..' if not k else f'{100 * r:3.0f}'}")
         return (f"{n / 1e6:>8.1f}M  {h:d}h{m:02d}  {sps / 1e3:5.1f}k/s | " + " ".join(rates)
-                + f" | ADR {W.progress(self.cur.levels):.2f}/9  best {max(self.best, 0.0):.2f}")
+                + f" | ADR {W.progress(self.cur.levels):.2f}/{len(W.FAMILIES)}  best {max(self.best, 0.0):.2f}")
 
     def _on_step(self):
         n = self.model.num_timesteps
@@ -1240,7 +1240,8 @@ def self_check():
         st['curriculum']['starts'][str(last)] = [True]
         st['curriculum']['rsi'], st['curriculum']['rsi_climbs'][-1][0] = 'another', 'changed'
         k = Curriculum(st).starts
-        assert k.get(j) == [True] * 3 and last not in k, "books of an unchanged climb dropped, or a changed one's kept"
+        kept = [True] * 3 if len(c.ref_climbs) > 1 else None     # (a table of one climb: that one changed)
+        assert k.get(j) == kept and last not in k, "books of an unchanged climb dropped, or a changed one's kept"
         st['curriculum']['rsi_climbs'] = [['gone', 3]] + c.ref_climbs     # a climb ahead of all, dropped since
         st['curriculum']['starts'] = {str(j + 3): [True] * 3}
         assert Curriculum(st).starts == {j: [True] * 3}, "a climb's books not carried to where it starts now"
@@ -1284,7 +1285,8 @@ def _ablation_test():
     assert set(ok[w['rfcl'] > 0]) == {j0}, "rfcl draws starts other than the frontier one"
     assert w['frontier'][list(ok).index(j0)] > 1.0 / len(ok) and (w['frontier'] > 0).all(), \
         "the method's draw lost its frontier focus or its spread"
-    assert _curriculum(rsi_on=False).share(3) == 0.0 and _curriculum(enabled=False, rsi_on=True).share(3) > 0, \
+    f0 = int(ref['climb_family'][c0])             # a family with climbs: the real robot's lesson 3 has none
+    assert _curriculum(rsi_on=False).share(f0) == 0.0 and _curriculum(enabled=False, rsi_on=True).share(f0) > 0, \
         "--ablate rsi / curriculum do not switch the reference starts"
     assert len(Clone(_curriculum(), on=False).wanted()) == 0, "--ablate clone still clones"
     rsi.CLONE = 'all'
@@ -1299,8 +1301,9 @@ def _ablation_test():
     some = rsi.allowed(ref, W.last_levels())
     taught = {int(f) for f in _curriculum().taught}
     rsi.TAUGHT = True
-    assert ref['climb_found'][sc[some]].all() and len(some) < len(ok), "--ablate taught kept a recorded climb"
-    assert fam(5) not in taught and fam(7) not in taught and fam(3) in taught, taught
+    found = ref['climb_found'].astype(bool)       # the real robot's climbs are all searched, none recorded
+    assert found[sc[some]].all() and (len(some) < len(ok)) == (not found[sc[ok]].all()), "--ablate taught kept a recorded climb"
+    assert taught and taught <= {int(f) for f in ref['climb_family'][found]}, taught
     saved = [dict(W.FAMILIES), dict(W.NEEDS), dict(W.BENCHMARK), list(W.ORDER)]
     W.keep([5])
     assert list(W.FAMILIES) == [5] and W.NEEDS == {5: ()} and W.ORDER == [5], "no family-5 specialist"

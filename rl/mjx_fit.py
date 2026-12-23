@@ -39,10 +39,11 @@ def load():
     return {k: z[k] for k in z.files}
 
 
-def _geometry(m, body):
+def _geometry(m, body, cage=True):
     from .mjx_scene import _surface
     b = m.body(body).id
-    gs = [g for g in range(m.ngeom) if m.geom_bodyid[g] == b and m.geom_contype[g]]
+    gs = [g for g in range(m.ngeom) if m.geom_bodyid[g] == b and m.geom_contype[g]
+          and (cage or m.geom_type[g] != mujoco.mjtGeom.mjGEOM_CAPSULE)]
     P = np.concatenate([_surface(m, g, 0.006) for g in gs])
     planes = []
     for g in gs:
@@ -113,7 +114,7 @@ def _row_lines():
         t = ClimbTask(1, visual=False, xml=fp)
         t.rng = np.random.default_rng(seed)
         m, d = t.env.model, t.env.data
-        rg = m.geom('rung_below').id
+        rg, r0 = m.geom('rung_below').id, m.geom('rung_start').id
         rng = np.random.default_rng(seed)
         for _ in range(8):
             t.reset()
@@ -126,6 +127,8 @@ def _row_lines():
                     b = m.body(body).id
                     R = d.xmat[b].reshape(3, 3)
                     lines[body].append((R.T @ (c0 - d.xpos[b]), R.T @ a0))
+                    if body.startswith('wrist_dev'):       # the hand's own rung too, always near it
+                        lines[body].append((R.T @ (d.geom_xpos[r0] - d.xpos[b]), R.T @ d.geom_xmat[r0].reshape(3, 3)[:, 2]))
                 *_, te, tr, _ = t.step(a)
                 if te or tr:
                     break
@@ -171,7 +174,19 @@ def fit():
         print(f"{body:>14}: {near.sum():4d} row lines near it, |gap - hull's| p90 "
               f"{np.percentile(e0, 90):4.1f} -> {np.percentile(e1, 90):4.1f} mm, {K} capsules")
         out[body] = x.reshape(-1, 7)
+    # the hands are mirror images and their two fits land in different minima (the left's 19 mm proud of the
+    # housing from some sides, the right's 6): the better one, by lines from every side, on both
+    S = np.diag([1.0, -1.0, 1.0])
+    flip = lambda x: np.c_[x[:, :3] @ S, x[:, 3:6] @ S, x[:, 6:]]
+    P, planes = _geometry(m, 'wrist_dev_L')
+    C, A = _random_lines(P, 4000, np.random.default_rng(1))
+    gt = np.where(_inside(planes, C, A), 0.0, np.maximum(_gap_points(P, C, A), 0.0))
+    err = lambda x: np.abs(np.maximum(_gap_caps(x.ravel(), C, A), 0.0) - gt) * 1e3
+    best = min((out['wrist_dev_L'], flip(out['wrist_dev_R'])), key=lambda x: err(x).mean())
+    out.update(wrist_dev_L=best, wrist_dev_R=flip(best))
+    print(f"     wrist_dev: one side's fit on both, |gap - hull's| from every side p90 {np.percentile(err(best), 90):.1f} mm")
     out.update(fit_hips(m))
+    out.update(fit_self(m))
     np.savez(FILE, **out)
     print("wrote", FILE)
 
@@ -239,5 +254,63 @@ def fit_hips(m, K=2, n=41):
     return {'hip_yaw_L': L, 'hip_yaw_R': R}
 
 
+# the arms against the body: {link: its capsules}
+SELF_K = dict(torso_upper=6, base_link=4, upper_arm=3, humerus_rot=3, fore_arm=2, forearm_rot=4, wrist=2, wrist_dev=2)
+
+
+def fit_self(m, n=4000):
+    """Capsules round each link of rl.mjx_scene.ARM_SELF for the robot against itself: at points 20-90 mm
+    off the link's hulls (where another capsule's axis runs when the two touch) their distance is the
+    hulls'. One side fitted, the other its mirror image. Printed: the error at those points"""
+    from scipy.spatial import cKDTree
+    out, S = {}, np.diag([1.0, -1.0, 1.0])
+    for link, K in SELF_K.items():
+        one = link in ('torso_upper', 'base_link')
+        P, planes = _geometry(m, link if one else link + '_L', cage=False)     # its bars go in as they are
+        if not one:                     # the two sides are mirror images in their own frames
+            off = cKDTree(_geometry(m, link + '_R')[0]).query(P @ S)[0].max()
+            assert off < 0.012, f"{link}: the right one is not the left's mirror image ({off * 1e3:.0f} mm)"
+        rng, tree = np.random.default_rng(0), cKDTree(P)
+        u = rng.normal(size=(6 * n, 3))
+        X = P[rng.integers(len(P), size=len(u))] + u / np.linalg.norm(u, axis=1)[:, None] * rng.uniform(0.02, 0.09, len(u))[:, None]
+        inside = np.zeros(len(X), bool)
+        for nn, d in planes:
+            inside |= (X @ nn.T <= d[None]).all(1)
+        gt = tree.query(X)[0]
+        keep = np.nonzero(~inside & (gt > 0.02))[0][:n]
+        X, gt = X[keep], gt[keep]
+
+        def gap(x):
+            best = np.full(len(X), np.inf)
+            for r in x.reshape(-1, 7):
+                v = r[3:6] - r[:3]
+                t = np.clip((X - r[:3]) @ v / max(v @ v, 1e-12), 0.0, 1.0)
+                best = np.minimum(best, np.linalg.norm(X - r[:3] - t[:, None] * v, axis=1) - r[6])
+            return best
+        lb, ub = np.tile(np.r_[P.min(0), P.min(0), 0.008], K), np.tile(np.r_[P.max(0), P.max(0), 0.13], K)
+        best = None
+        for trial in range(12):
+            c = P[rng.integers(len(P), size=K)]
+            c = c.mean(0) + 0.6 * (c - c.mean(0))
+            x0 = np.c_[c + rng.normal(0, 0.03, c.shape), c + rng.normal(0, 0.03, c.shape), np.full(K, 0.04)].ravel()
+            s = least_squares(lambda x: gap(x) - gt, np.clip(x0, lb + 1e-6, ub - 1e-6), loss='soft_l1',
+                              f_scale=0.004, max_nfev=150, bounds=(lb, ub))
+            best = s if best is None or s.cost < best.cost else best
+        e = (gap(best.x) - gt) * 1e3
+        print(f"{link:>14}: {K} capsules, |gap - hull's| p50 {np.percentile(abs(e), 50):.1f} p90 "
+              f"{np.percentile(abs(e), 90):.1f} mm, signed p5 {np.percentile(e, 5):+.1f} p95 {np.percentile(e, 95):+.1f}", flush=True)
+        L = best.x.reshape(-1, 7)
+        if one:
+            out['self_' + link] = L
+        else:
+            out[f'self_{link}_L'], out[f'self_{link}_R'] = L, np.c_[L[:, :3] @ S, L[:, 3:6] @ S, L[:, 6:]]
+    return out
+
+
 if __name__ == '__main__':
-    fit()
+    import sys
+    if sys.argv[1:] == ['self']:           # the arms against the body alone, the rest as it is
+        from .mjx_scene import _full
+        np.savez(FILE, **{**load(), **fit_self(_full())})
+    else:
+        fit()

@@ -843,16 +843,21 @@ class MjxClimb:
         axis = w.rung_a[jp.argmin(jp.where(w.rung_valid, seat_d, jp.inf))]
         sign = jp.sign((thr[0] - thr[1]) @ axis)
         st = st._replace(prev_d=dd, prev_live=live, live_att=live, best_live=live.sum(),
-                         held=self._holding(w, con, on, thr, true),
+                         held=self._holding(w, con, on, thr, true, d.xmat[self.hook][:, :, 0]),
                          cross_axis=axis, cross_sign=jp.where(sign == 0, 1.0, sign))
         return st, self._obs(T, st, sen)
 
     @staticmethod
-    def _holding(w, con, on, thr, sen):
+    def _holding(w, con, on, thr, sen, x):
         """climb_task._holding: loaded, gripping, and on a SEAT of a rung it touches --
-        the throat at most SEAT_TOL past the last full one"""
-        u = jp.abs(((thr[:, None, :] - w.rung_c[None]) * w.rung_a[None]).sum(-1))   # (2, N_RUNG)
-        seat = (on & (u <= w.rung_h[None] - ct.SEAT_IN + ct.SEAT_TOL)).any(-1)
+        the throat at most SEAT_TOL past the last full one --, that rung on the hook's open
+        side (ct.OPEN_SIDE). `x`: (2, 3) the hooks' own x"""
+        u = ((thr[:, None, :] - w.rung_c[None]) * w.rung_a[None]).sum(-1)   # (2, N_RUNG)
+        seat = on & (jp.abs(u) <= w.rung_h[None] - ct.SEAT_IN + ct.SEAT_TOL)
+        if ct.OPEN_SIDE:
+            q = w.rung_c[None] + u[..., None] * w.rung_a[None] - thr[:, None, :]
+            seat = seat & ((q * x[:, None, :]).sum(-1) + THROAT_PT[0] > 0.0)
+        seat = seat.any(-1)
         return (con > ct.HOLD_LOAD) & MjxClimb._gripping(sen) & seat
 
     def physics(self, T, st, action):
@@ -910,7 +915,7 @@ class MjxClimb:
         # approach paid since the touch: carried as live + that (it rises by every retreat)
         drift = jp.maximum(live - st.prev_live, 0.0) if 'oneway' in self.ablate else 0.0
         live_att = jp.where((touch > 0.0).any(), live, st.live_att + drift)
-        free, held = touch <= 0.0, self._holding(w, touch, on, thr, true)
+        free, held = touch <= 0.0, self._holding(w, touch, on, thr, true, d.xmat[self.hook][:, :, 0])
         dp = thr - st.prev_thr
         loaded = touch > ct.HOLD_LOAD
         first_on = jp.argmax(on, axis=1)
@@ -1006,7 +1011,7 @@ class MjxClimb:
         if 'refund' in self.ablate:      # the fall billed through the live term as well
             refund = jp.zeros_like(refund)
         r = jp.where(why == 5, ct.FAIL_R,       # a blowup is FAIL_R alone, as in ClimbTask
-                     r + jp.where(success, ct.SUCCESS_R, jp.where(terminated, ct.FAIL_R, 0.0)) + refund)
+                     r + jp.where(why == 1, ct.SUCCESS_R, jp.where(terminated, ct.FAIL_R, 0.0)) + refund)
         info = dict(reason=why, lesson=lesson, family=w.family, probe=w.probe,
                     probe_val=w.probe_val, row=w.d0_row,     # the start: rl.rsi's at L + j
                     steps=n_steps, dist=dd.sum(), bank=bank,
